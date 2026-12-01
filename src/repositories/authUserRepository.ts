@@ -1,5 +1,6 @@
 import { type Prisma, type PrismaClient, type UserRole, UserStatus } from '@prisma/client';
 import { type AdminAuthUserRecord, type AuthUserRecord } from '../model/auth';
+import { resolveUserStatus } from '../utils/userStatus';
 
 /** Fields an administrator may change on another account. */
 export interface AdminUserUpdate {
@@ -78,21 +79,22 @@ export class AuthUserRepository {
   }
 
   /**
-   * `verifyEmail` is kept in sync for the legacy `/users` layer that still reads
-   * it; `emailVerifiedAt` is the authoritative field of the new flow. Only an
-   * unverified account is promoted to ACTIVE: a suspended/deactivated account
-   * stays in its state and is refused by the service.
+   * Verification and account status are persisted together. Suspended and
+   * deactivated accounts remain restricted even after their email is verified.
    */
   async markEmailVerified(userId: string, verifiedAt: Date): Promise<AuthUserRecord> {
-    await this.prisma.user.updateMany({
-      where: { id: userId, status: UserStatus.PENDING_VERIFICATION },
-      data: { status: UserStatus.ACTIVE },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { status: true },
+      });
+      const status = resolveUserStatus(existing.status, true);
 
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { emailVerifiedAt: verifiedAt, verifyEmail: 1 },
-      select: authUserSelect,
+      return tx.user.update({
+        where: { id: userId },
+        data: { emailVerifiedAt: verifiedAt, verifyEmail: 1, status },
+        select: authUserSelect,
+      });
     });
   }
 
@@ -135,10 +137,31 @@ export class AuthUserRepository {
   }
 
   async updateAdmin(userId: string, data: AdminUserUpdate): Promise<AdminAuthUserRecord> {
-    const row = await this.prisma.user.update({
-      where: { id: userId },
-      data,
-      select: adminUserSelect,
+    const row = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { email: true, status: true, emailVerifiedAt: true },
+      });
+      const emailChanged = data.email !== undefined && data.email !== existing.email;
+      // Changing an account's email invalidates the previous verification.
+      const emailVerifiedAt = emailChanged
+        ? null
+        : data.emailVerifiedAt !== undefined
+          ? data.emailVerifiedAt
+          : existing.emailVerifiedAt;
+      const status = resolveUserStatus(existing.status, emailVerifiedAt !== null, data.status);
+
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          ...data,
+          status,
+          ...(emailChanged || data.emailVerifiedAt !== undefined
+            ? { emailVerifiedAt, verifyEmail: emailVerifiedAt === null ? 0 : 1 }
+            : {}),
+        },
+        select: adminUserSelect,
+      });
     });
 
     return { ...row, profileImage: row.images[0] ?? null };
