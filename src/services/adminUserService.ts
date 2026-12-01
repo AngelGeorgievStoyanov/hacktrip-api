@@ -87,8 +87,10 @@ export class AdminUserService {
       update.lastName = normalizeName(record['lastName'], 'lastName');
     if (record['status'] !== undefined)
       update.status = requireEnumValue(record['status'], Object.values(UserStatus), 'status');
-    if (record['emailVerified'] !== undefined)
-      update.emailVerifiedAt = record['emailVerified'] === true ? new Date() : null;
+    if (record['emailVerified'] !== undefined) {
+      update.emailVerifiedAt =
+        record['emailVerified'] === true ? (existing.emailVerifiedAt ?? new Date()) : null;
+    }
 
     if (isAdmin) {
       if (record['email'] !== undefined) update.email = normalizeEmail(record['email']);
