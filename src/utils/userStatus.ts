@@ -21,7 +21,12 @@ export function resolveUserStatus(
   }
 
   if (!emailVerified) {
-    if (targetStatus === UserStatus.ACTIVE) {
+    // Admin forms submit the current status together with other changed fields.
+    // Treat an unchanged ACTIVE value as implicit, so un-verifying an active
+    // account downgrades it; reject only an actual transition to ACTIVE.
+    const explicitlyActivating =
+      requestedStatus === UserStatus.ACTIVE && requestedStatus !== currentStatus;
+    if (explicitlyActivating) {
       throw ApiError.validation('An account cannot be ACTIVE until its email is verified.');
     }
 
