@@ -113,11 +113,6 @@ export class AdminUserService {
     if (update.email && existing.email !== update.email) {
       const collision = await this.users.findByEmail(update.email);
       if (collision) throw ApiError.conflict('Another account already uses this email address.');
-      if (record['emailVerified'] === true) {
-        throw ApiError.validation(
-          'A changed email address must be verified separately before the account can be activated.',
-        );
-      }
     }
 
     return toAuthUserDto(await this.users.updateAdmin(userId, update));
