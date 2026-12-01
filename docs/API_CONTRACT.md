@@ -2028,7 +2028,7 @@ The new `/me/trips` and `/me/favorites` endpoints intentionally do not use `user
 - `ownerId`, `userId`, `_ownerId`, `_ownerTripId` — ownership always derives from the authenticated actor; rejected on any write.
 - `dayId` — the legacy name of the point-create parent field; rejected (the contract uses `tripId`, the day row's `trips.id`).
 - `pointNumber`, `numberPoint` — assigned by the server.
-- `id`, `email`, `hashedPassword`, `password`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt` — never settable on admin user update.
+- `id`, `hashedPassword`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt` — never settable directly on admin user update. `email` and `password` are accepted only through the admin-only fields described in section 16.2; `emailVerified` is the supported verification control.
 - `days`, `points` — nested structures are rejected on trip writes.
 - `userId` is not accepted as a selector for `/me/trips` or `/me/favorites`.
 
