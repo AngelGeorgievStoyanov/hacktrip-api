@@ -19,6 +19,14 @@ export interface ProfileUpdate {
   lastName: string;
 }
 
+export type AdminUserSortField =
+  | 'lastLogin'
+  | 'registrationDate'
+  | 'lastProfileUpdate'
+  | 'loginCount'
+  | 'email'
+  | 'name';
+
 const authUserSelect = {
   id: true,
   email: true,
@@ -116,11 +124,32 @@ export class AuthUserRepository {
     `;
   }
 
-  /** Administrative account page, ordered by email for a stable answer. */
-  async listPage(skip: number, take: number, role?: UserRole): Promise<AdminAuthUserRecord[]> {
+  /** Administrative account page, sorted in the database before pagination. */
+  async listPage(
+    skip: number,
+    take: number,
+    role?: UserRole,
+    sortBy: AdminUserSortField = 'email',
+    sortOrder: Prisma.SortOrder = 'asc',
+  ): Promise<AdminAuthUserRecord[]> {
+    const sortField = {
+      lastLogin: 'lastTimeLogin',
+      registrationDate: 'createdAt',
+      lastProfileUpdate: 'updatedAt',
+      loginCount: 'countOfLogs',
+      name: 'firstName',
+      email: 'email',
+    }[sortBy] ?? 'email';
+
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = [
+      { [sortField]: sortOrder },
+      ...(sortBy === 'name' ? [{ lastName: sortOrder }] : []),
+      { id: 'asc' },
+    ];
+
     const rows = await this.prisma.user.findMany({
       ...(role ? { where: { role } } : {}),
-      orderBy: [{ email: 'asc' }, { id: 'asc' }],
+      orderBy,
       skip,
       take,
       select: adminUserSelect,

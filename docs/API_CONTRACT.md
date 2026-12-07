@@ -1652,7 +1652,7 @@ Reports are never read back through `/reports`: users never receive the administ
 
 Mounted at `/api/v1/admin`. Every admin endpoint is guarded by the admin rate limit (`120`/window/IP) and by role middleware. Role gates are applied per route: user account administration is restricted to `admin`; moderator functionality allows `admin` and `manager`.
 
-Admin pagination query (strict, shared by all admin list endpoints):
+Admin pagination query (strict, used by admin list endpoints):
 
 - `page`: positive integer, default `1`, max `10000`.
 - `pageSize`: positive integer, default `50`, max `100`.
@@ -1662,7 +1662,13 @@ Admin pagination query (strict, shared by all admin list endpoints):
 - Role: `admin` or `manager`.
 - `admin` receives users of all roles (`user`, `manager`, `admin`). `manager` receives only records whose database role is `user`.
 - The role filter is applied in the database before pagination; `pagination.total` and `totalPages` count only records visible to the requesting role.
-- Response `200`: `AdminPage<AuthUserDto>` (ordered by email asc).
+- Query (strict): `page?`, `pageSize?`, `sortBy?`, `sortOrder?`.
+  - `page`: positive integer, default `1`, max `10000`.
+  - `pageSize`: positive integer, default `50`, max `100`.
+  - `sortBy`: `lastLogin` | `registrationDate` | `lastProfileUpdate` | `loginCount` | `email` | `name`; default `email`.
+  - `sortOrder`: `asc` | `desc`; default `asc`.
+- Sorting is performed by the database before pagination. Every ordering has a stable secondary `id ASC` key. `name` sorts by `firstName`, then `lastName`, in the selected direction. Nullable scalar values follow MySQL's native ordering: first in `ASC`, last in `DESC`.
+- Response `200`: `AdminPage<AuthUserDto>`.
 
 ```text
 {
@@ -1670,6 +1676,8 @@ Admin pagination query (strict, shared by all admin list endpoints):
   "pagination": { "page": 1, "pageSize": 50, "total": 0, "totalPages": 0 }
 }
 ```
+
+Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc`.
 
 ### 16.2 PUT `/admin/users/:userId`
 
@@ -2005,6 +2013,7 @@ The new trip-data endpoints do not accept query parameters unless explicitly doc
 | `adminUserUpdateSchema`      | `firstName?`, `lastName?`, `email?`, `role?`, `status?`, `emailVerified?`, `password?` (at least one) | `role` enum `user`/`admin`/`manager`; `status` enum `PENDING_VERIFICATION`/`ACTIVE`/`SUSPENDED`/`DEACTIVATED`; `emailVerified` boolean is stored as `emailVerifiedAt`; `role` and `password` changes are admin-only (a manager sending them receives `403 FORBIDDEN`) |
 | `failedLogDeleteSchema`      | `ids`                                                                                                 | array 1..200 (true JSON numbers), no duplicates                                                                                                                                                                                                                       |
 | `adminPaginationQuerySchema` | `page?`, `pageSize?`                                                                                  | transforms to defaults `page=1`, `pageSize=50`; `page` 1..10000, `pageSize` 1..100                                                                                                                                                                                    |
+| `adminUsersQuerySchema` | `page?`, `pageSize?`, `sortBy?`, `sortOrder?` | Pagination defaults as above; `sortBy` allowlist: `lastLogin`, `registrationDate`, `lastProfileUpdate`, `loginCount`, `email`, `name`; `sortOrder`: `asc` or `desc`; defaults `email` / `asc` |
 | `adminReportIdParams`        | `reportId`                                                                                            | positive integer                                                                                                                                                                                                                                                      |
 
 ### 18.7 Route-parameter schemas (all `.strict()`)
@@ -2323,7 +2332,7 @@ src/validations/
 | `points/`   | `pointCreateSchema`, `pointUpdateSchema`                                                                                                                                                                |
 | `comments/` | `commentBodySchema`, `commentPageQuerySchema`                                                                                                                                                           |
 | `social/`   | `socialTargetBodySchema`, `socialTargetQuerySchema`, `favoriteBodySchema`, `favoriteQuerySchema`, `reportBodySchema`, `reportTargetQuerySchema`, `reportTargetTypeInput`                                |
-| `admin/`    | `adminUserUpdateSchema`, `failedLogDeleteSchema`, `adminPaginationQuerySchema`, `adminReportIdParams`                                                                                                   |
+| `admin/`    | `adminUserUpdateSchema`, `failedLogDeleteSchema`, `adminPaginationQuerySchema`, `adminUsersQuerySchema`, `adminReportIdParams`                                                                                                   |
 
 Route-parameter schemas (section 18.7) are shared and used across modules: `userIdParams`, `tripIdOnlyParams`, `tripDayParams`, `pointIdParams`, `pointImageParams`, `imageIdParams`, `commentIdParams`, `tripGroupIdParams`, `adminReportIdParams`.
 

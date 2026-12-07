@@ -62,6 +62,26 @@ export const adminPaginationQuerySchema = z
     pageSize: pageSize ?? 50,
   }));
 
+/** Sorting is supported only by the administrative users list. */
+export const adminUsersQuerySchema = z
+  .object({
+    page: adminPageNumber,
+    pageSize: adminPageSize,
+    sortBy: z
+      .enum(['lastLogin', 'registrationDate', 'lastProfileUpdate', 'loginCount', 'email', 'name'])
+      .optional(),
+    sortOrder: z.enum(['asc', 'desc']).optional(),
+  })
+  .strict()
+  .transform(({ page, pageSize, sortBy, sortOrder }) => ({
+    page: page ?? 1,
+    pageSize: pageSize ?? 50,
+    sortBy: sortBy ?? 'email',
+    sortOrder: sortOrder ?? 'asc',
+  }));
+
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+
 /** Explicitly selected image IDs for the admin thumbnail maintenance action. */
 export const generateThumbnailsSchema = z
   .object({
