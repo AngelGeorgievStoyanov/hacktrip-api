@@ -15,7 +15,7 @@ import {
 } from '../utils/validation';
 import { toAuthUserDto, toAuthUserDtoList } from '../mappers/userMapper';
 import { toAdminPageDto } from '../mappers/adminMapper';
-import { parseAdminPagination } from '../utils/adminPagination';
+import { parseAdminUsersQuery } from '../utils/adminPagination';
 import { type AdminUserUpdate, type AuthUserRepository } from '../repositories/authUserRepository';
 import { type AuthService } from './authService';
 
@@ -26,14 +26,25 @@ export class AdminUserService {
   ) {}
 
   async listUsers(actor: TripActor, query: unknown): Promise<AdminPage<AuthUserDto>> {
-    const pagination = parseAdminPagination(query);
+    const usersQuery = parseAdminUsersQuery(query);
     const roleFilter = actor.role === UserRole.manager ? UserRole.user : undefined;
     const [rows, total] = await Promise.all([
-      this.users.listPage(pagination.skip, pagination.pageSize, roleFilter),
+      this.users.listPage(
+        usersQuery.skip,
+        usersQuery.pageSize,
+        roleFilter,
+        usersQuery.sortBy,
+        usersQuery.sortOrder,
+      ),
       this.users.countUsers(roleFilter),
     ]);
 
-    return toAdminPageDto(toAuthUserDtoList(rows), total, pagination.page, pagination.pageSize);
+    return toAdminPageDto(
+      toAuthUserDtoList(rows),
+      total,
+      usersQuery.page,
+      usersQuery.pageSize,
+    );
   }
 
   async assertCanManageUser(actor: TripActor, rawUserId: string): Promise<void> {
