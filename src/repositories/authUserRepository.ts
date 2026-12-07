@@ -135,13 +135,13 @@ export class AuthUserRepository {
     const orderBy: Prisma.UserOrderByWithRelationInput[] = (() => {
       switch (sortBy) {
         case 'lastLogin':
-          return [{ lastTimeLogin: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+          return [{ lastTimeLogin: sortOrder }, { id: 'asc' }];
         case 'registrationDate':
-          return [{ createdAt: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+          return [{ createdAt: sortOrder }, { id: 'asc' }];
         case 'lastProfileUpdate':
-          return [{ updatedAt: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+          return [{ updatedAt: sortOrder }, { id: 'asc' }];
         case 'loginCount':
-          return [{ countOfLogs: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+          return [{ countOfLogs: sortOrder }, { id: 'asc' }];
         case 'name':
           return [{ firstName: sortOrder }, { lastName: sortOrder }, { id: 'asc' }];
         case 'email':
