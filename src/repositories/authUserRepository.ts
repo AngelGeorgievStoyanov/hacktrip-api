@@ -19,6 +19,14 @@ export interface ProfileUpdate {
   lastName: string;
 }
 
+export type AdminUserSortField =
+  | 'lastLogin'
+  | 'registrationDate'
+  | 'lastProfileUpdate'
+  | 'loginCount'
+  | 'email'
+  | 'name';
+
 const authUserSelect = {
   id: true,
   email: true,
@@ -116,11 +124,35 @@ export class AuthUserRepository {
     `;
   }
 
-  /** Administrative account page, ordered by email for a stable answer. */
-  async listPage(skip: number, take: number, role?: UserRole): Promise<AdminAuthUserRecord[]> {
+  /** Administrative account page, sorted in the database before pagination. */
+  async listPage(
+    skip: number,
+    take: number,
+    role?: UserRole,
+    sortBy: AdminUserSortField = 'email',
+    sortOrder: Prisma.SortOrder = 'asc',
+  ): Promise<AdminAuthUserRecord[]> {
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = (() => {
+      switch (sortBy) {
+        case 'lastLogin':
+          return [{ lastTimeLogin: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+        case 'registrationDate':
+          return [{ createdAt: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+        case 'lastProfileUpdate':
+          return [{ updatedAt: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+        case 'loginCount':
+          return [{ countOfLogs: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }];
+        case 'name':
+          return [{ firstName: sortOrder }, { lastName: sortOrder }, { id: 'asc' }];
+        case 'email':
+        default:
+          return [{ email: sortOrder }, { id: 'asc' }];
+      }
+    })();
+
     const rows = await this.prisma.user.findMany({
       ...(role ? { where: { role } } : {}),
-      orderBy: [{ email: 'asc' }, { id: 'asc' }],
+      orderBy,
       skip,
       take,
       select: adminUserSelect,
