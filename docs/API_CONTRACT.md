@@ -1667,7 +1667,7 @@ Admin pagination query (strict, used by admin list endpoints):
   - `pageSize`: positive integer, default `50`, max `100`.
   - `sortBy`: `lastLogin` | `registrationDate` | `lastProfileUpdate` | `loginCount` | `email` | `name`; default `email`.
   - `sortOrder`: `asc` | `desc`; default `asc`.
-- Sorting is performed by the database before pagination. Every ordering has a stable secondary `id ASC` key. `name` sorts by `firstName`, then `lastName`, in the selected direction. Nullable values follow MySQL's native ordering: first in `ASC`, last in `DESC`.
+- Sorting is performed by the database before pagination. Every ordering has a stable secondary `id ASC` key. `name` sorts by `firstName`, then `lastName`, in the selected direction. Nullable scalar values (`lastLogin`, `registrationDate`, `lastProfileUpdate`, `loginCount`) are explicitly placed last in both directions.
 - Response `200`: `AdminPage<AuthUserDto>`.
 
 ```text
@@ -1676,6 +1676,8 @@ Admin pagination query (strict, used by admin list endpoints):
   "pagination": { "page": 1, "pageSize": 50, "total": 0, "totalPages": 0 }
 }
 ```
+
+Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc`.
 
 ### 16.2 PUT `/admin/users/:userId`
 
