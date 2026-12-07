@@ -63,7 +63,9 @@ export class AuthUserRepository {
     return this.prisma.user.findUnique({ where: { id: userId }, select: authUserSelect });
   }
 
-  /** New accounts start unverified; nothing else is client-controlled. */
+  /**
+   * New accounts start unverified; nothing else is client-controlled.
+   */
   async create(data: {
     id: string;
     email: string;
@@ -132,23 +134,20 @@ export class AuthUserRepository {
     sortBy: AdminUserSortField = 'email',
     sortOrder: Prisma.SortOrder = 'asc',
   ): Promise<AdminAuthUserRecord[]> {
-    const orderBy: Prisma.UserOrderByWithRelationInput[] = (() => {
-      switch (sortBy) {
-        case 'lastLogin':
-          return [{ lastTimeLogin: sortOrder }, { id: 'asc' }];
-        case 'registrationDate':
-          return [{ createdAt: sortOrder }, { id: 'asc' }];
-        case 'lastProfileUpdate':
-          return [{ updatedAt: sortOrder }, { id: 'asc' }];
-        case 'loginCount':
-          return [{ countOfLogs: sortOrder }, { id: 'asc' }];
-        case 'name':
-          return [{ firstName: sortOrder }, { lastName: sortOrder }, { id: 'asc' }];
-        case 'email':
-        default:
-          return [{ email: sortOrder }, { id: 'asc' }];
-      }
-    })();
+    const sortField = {
+      lastLogin: 'lastTimeLogin',
+      registrationDate: 'createdAt',
+      lastProfileUpdate: 'updatedAt',
+      loginCount: 'countOfLogs',
+      name: 'firstName',
+      email: 'email',
+    }[sortBy] ?? 'email';
+
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = [
+      { [sortField]: sortOrder },
+      ...(sortBy === 'name' ? [{ lastName: sortOrder }] : []),
+      { id: 'asc' },
+    ];
 
     const rows = await this.prisma.user.findMany({
       ...(role ? { where: { role } } : {}),
