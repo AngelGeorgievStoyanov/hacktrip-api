@@ -33,10 +33,11 @@ export class AdminUserService {
         usersQuery.skip,
         usersQuery.pageSize,
         roleFilter,
+        usersQuery.status,
         usersQuery.sortBy,
         usersQuery.sortOrder,
       ),
-      this.users.countUsers(roleFilter),
+      this.users.countUsers(roleFilter, usersQuery.status),
     ]);
 
     return toAdminPageDto(
