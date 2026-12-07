@@ -1662,11 +1662,13 @@ Admin pagination query (strict, used by admin list endpoints):
 - Role: `admin` or `manager`.
 - `admin` receives users of all roles (`user`, `manager`, `admin`). `manager` receives only records whose database role is `user`.
 - The role filter is applied in the database before pagination; `pagination.total` and `totalPages` count only records visible to the requesting role.
-- Query (strict): `page?`, `pageSize?`, `sortBy?`, `sortOrder?`.
+- Query (strict): `page?`, `pageSize?`, `sortBy?`, `sortOrder?`, `status?`.
   - `page`: positive integer, default `1`, max `10000`.
   - `pageSize`: positive integer, default `50`, max `100`.
   - `sortBy`: `lastLogin` | `registrationDate` | `lastProfileUpdate` | `loginCount` | `email` | `name`; default `email`.
   - `sortOrder`: `asc` | `desc`; default `asc`.
+  - `status`: optional exact status filter: `PENDING_VERIFICATION` | `ACTIVE` | `SUSPENDED` | `DEACTIVATED`.
+- Role and status filters are applied by the database before pagination. The pagination totals count only matching records.
 - Sorting is performed by the database before pagination. Every ordering has a stable secondary `id ASC` key. `name` sorts by `firstName`, then `lastName`, in the selected direction. Nullable scalar values follow MySQL's native ordering: first in `ASC`, last in `DESC`.
 - Response `200`: `AdminPage<AuthUserDto>`.
 
@@ -1677,7 +1679,7 @@ Admin pagination query (strict, used by admin list endpoints):
 }
 ```
 
-Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc`.
+Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&status=PENDING_VERIFICATION`.
 
 ### 16.2 PUT `/admin/users/:userId`
 
