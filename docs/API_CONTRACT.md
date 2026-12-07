@@ -1677,15 +1677,17 @@ Admin pagination query (strict, shared by all admin list endpoints):
 - Path params (strict): `{ userId: UUID }`.
 - Body (strict): `{ firstName?, lastName?, email?, role?, status?, emailVerified?, password? }` (at least one required).
 
-  - `email` is trimmed, lowercased and pattern-checked (admin only).
+  - `email` is trimmed, lowercased and pattern-checked (admin only); changing it clears the previous email verification.
   - `role` enum: `user` | `admin` | `manager` (admin only).
   - `status` enum: `PENDING_VERIFICATION` | `ACTIVE` | `SUSPENDED` | `DEACTIVATED`.
-  - `emailVerified` boolean is stored as `emailVerifiedAt` (`true` -> now, `false` -> `null`).
+  - `emailVerified` boolean is an explicit admin/moderator action and is stored as `emailVerifiedAt` (`true` -> timestamp, `false` -> `null`); the legacy `verifyEmail` flag is synchronized.
+  - Verification and status are resolved together in one database transaction: verifying a pending account activates it; un-verifying an active account returns it to `PENDING_VERIFICATION`; an unverified account cannot be `ACTIVE`; `SUSPENDED` and `DEACTIVATED` are preserved unless an administrator explicitly changes the status.
+  - A newly changed email cannot be marked verified in the same request; it must be verified separately.
   - `password` follows the account password policy (8..72 bytes) and is stored hashed.
 
-- Response `200`: `AuthUserDto`.
-- Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`; manager submits `email`, `role` or `password` -> `403 FORBIDDEN`; email already used by another account -> `409 CONFLICT` ("Another account already uses this email address.").
-- Identity/credential/verification columns (`id`, `hashedPassword`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt`, `updatedAt`, `countOfLogs`, `lastTimeLogin`) are not settable through this endpoint; the strict schema rejects every undeclared field.
+- Response `200`: `AuthUserDto` with the resolved `status` and `emailVerified` values.
+- Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`; manager submits `email`, `role` or `password` -> `403 FORBIDDEN`; an unverified account is explicitly set to `ACTIVE` -> `400 VALIDATION_ERROR`; email already used by another account -> `409 CONFLICT` ("Another account already uses this email address.").
+- Raw identity/credential columns (`id`, `hashedPassword`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt`, `updatedAt`, `countOfLogs`, `lastTimeLogin`) are not directly settable through this endpoint; the strict schema rejects them.
 - The admin `AuthUserDto` exposes `profileImage` as the latest image owned by the user and not attached to a trip or point (or `null` when absent), plus `createdAt`, `updatedAt`, `countOfLogs`, and `lastTimeLogin` as read-only account activity metadata. `createdAt` and `updatedAt` are ISO 8601 strings; `lastTimeLogin` is returned as stored. Nullable database values are returned as `null`.
 
 ### 16.2.1 GET `/admin/users/:userId/image`
@@ -2026,7 +2028,7 @@ The new `/me/trips` and `/me/favorites` endpoints intentionally do not use `user
 - `ownerId`, `userId`, `_ownerId`, `_ownerTripId` — ownership always derives from the authenticated actor; rejected on any write.
 - `dayId` — the legacy name of the point-create parent field; rejected (the contract uses `tripId`, the day row's `trips.id`).
 - `pointNumber`, `numberPoint` — assigned by the server.
-- `id`, `email`, `hashedPassword`, `password`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt` — never settable on admin user update.
+- `id`, `hashedPassword`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt` — never settable directly on admin user update. `email` and `password` are accepted only through the admin-only fields described in section 16.2; `emailVerified` is the supported verification control.
 - `days`, `points` — nested structures are rejected on trip writes.
 - `userId` is not accepted as a selector for `/me/trips` or `/me/favorites`.
 

@@ -111,8 +111,8 @@ model User {
   role           UserRole   @default(user)
   status         UserStatus @default(PENDING_VERIFICATION)
   verifyEmail    Int?       @default(0) @db.TinyInt
-  // NULL = email not verified yet; a timestamp = verified. Set together with
-  // status = ACTIVE by the verification flow. Replaces `verifyEmail` at cutover.
+  // NULL = email not verified yet; a timestamp = verified. This is authoritative;
+  // admin and email-verification flows update it with status and the legacy flag.
   emailVerifiedAt DateTime?
   createdAt      DateTime?
   updatedAt      DateTime?  @updatedAt

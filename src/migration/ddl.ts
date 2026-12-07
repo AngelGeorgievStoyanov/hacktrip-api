@@ -199,8 +199,8 @@ export async function runDdlPhase(prisma: PrismaClient, db: string, dryRun: bool
     { table: 'comments', column: 'updatedAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
     { table: 'users', column: 'createdAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
     { table: 'users', column: 'updatedAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
-    // NULL = email not verified yet; a timestamp = verified (the application
-    // sets it together with status = ACTIVE). Replaces legacy `verifyEmail`.
+    // NULL = email not verified yet; a timestamp = verified. The application
+    // keeps this authoritative field, account status and the legacy flag synchronized.
     { table: 'users', column: 'emailVerifiedAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
     { table: 'verify', column: 'createdAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
     { table: 'verify', column: 'updatedAt', definition: () => 'DATETIME(3) NULL DEFAULT NULL' },
