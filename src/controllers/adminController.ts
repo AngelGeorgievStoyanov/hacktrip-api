@@ -19,6 +19,7 @@ import { validateRequest } from '../validation/validateRequest';
 import { adminReportIdParams, userIdParams } from '../validation/schemas/common.schemas';
 import {
   adminPaginationQuerySchema,
+  adminUsersQuerySchema,
   adminUserUpdateSchema,
   failedLogDeleteSchema,
   generateThumbnailsSchema,
@@ -37,7 +38,7 @@ const adminOrModerator = requireRole([...ADMIN_OR_MODERATOR_ROLES]);
 adminController.get(
   '/users',
   adminLimiter,
-  validateRequest({ query: adminPaginationQuerySchema }),
+  validateRequest({ query: adminUsersQuerySchema }),
   adminOrModerator,
   asyncHandler(async (req, res) => {
     res.status(200).json(await adminUserService.listUsers(actorFrom(req), req.query));
