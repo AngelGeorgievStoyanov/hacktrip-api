@@ -129,6 +129,7 @@ export class AuthUserRepository {
     skip: number,
     take: number,
     role?: UserRole,
+    status?: UserStatus,
     sortBy: AdminUserSortField = 'email',
     sortOrder: Prisma.SortOrder = 'asc',
   ): Promise<AdminAuthUserRecord[]> {
@@ -148,7 +149,10 @@ export class AuthUserRepository {
     ];
 
     const rows = await this.prisma.user.findMany({
-      ...(role ? { where: { role } } : {}),
+      where: {
+        ...(role ? { role } : {}),
+        ...(status ? { status } : {}),
+      },
       orderBy,
       skip,
       take,
@@ -161,8 +165,13 @@ export class AuthUserRepository {
     }));
   }
 
-  async countUsers(role?: UserRole): Promise<number> {
-    return role ? this.prisma.user.count({ where: { role } }) : this.prisma.user.count();
+  async countUsers(role?: UserRole, status?: UserStatus): Promise<number> {
+    return this.prisma.user.count({
+      where: {
+        ...(role ? { role } : {}),
+        ...(status ? { status } : {}),
+      },
+    });
   }
 
   async updateAdmin(userId: string, data: AdminUserUpdate): Promise<AdminAuthUserRecord> {
