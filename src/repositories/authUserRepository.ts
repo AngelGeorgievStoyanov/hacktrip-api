@@ -63,9 +63,7 @@ export class AuthUserRepository {
     return this.prisma.user.findUnique({ where: { id: userId }, select: authUserSelect });
   }
 
-  /**
-   * New accounts start unverified; nothing else is client-controlled.
-   */
+  /** New accounts start unverified; nothing else is client-controlled. */
   async create(data: {
     id: string;
     email: string;
