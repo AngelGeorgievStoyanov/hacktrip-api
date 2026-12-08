@@ -140,7 +140,7 @@ export class AuthUserRepository {
       loginCount: 'countOfLogs',
       name: 'firstName',
       email: 'email',
-    }[sortBy] ?? 'email';
+    }[sortBy];
 
     const orderBy: Prisma.UserOrderByWithRelationInput[] = [
       { [sortField]: sortOrder },
