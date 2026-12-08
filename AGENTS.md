@@ -14,7 +14,7 @@ Repository source code is authoritative for implemented behavior. `docs/ARCHITEC
 
 When code and documentation disagree, inspect the implementation and update the documentation in the same change when the documented behavior is intended to remain authoritative.
 
-Do not document temporary workarounds, historical implementation states, future migration plans, or planned frontend changes as current architecture.
+Do not document temporary workarounds, historical implementation states, or planned frontend changes as current architecture.
 
 ## Stack and runtime
 
@@ -54,10 +54,8 @@ Application source is under `src/`.
 * `src/constants/`: reusable application constants and policy defaults.
 * `src/storage/`: image validation and storage.
 * `src/startup/`: runtime initialization and cleanup.
-* `src/migration/`: guarded migration tooling.
-* `src/db/cloneTestDatabase.ts`: guarded disposable database-clone tooling.
 * `src/utils/`: shared helpers.
-* `prisma/`: schema, seed data, and migrations.
+* `prisma/`: Prisma schema and seed data.
 * `scripts/`: repository maintenance scripts.
 * `build/`: generated output.
 
@@ -109,7 +107,7 @@ They:
 
 Do not introduce generic CRUD/query-builder abstractions.
 
-Raw SQL is restricted to explicitly scoped migration or maintenance tooling.
+Raw SQL should be narrowly scoped and used only where required by persistence operations.
 
 ### Mapping
 
@@ -518,7 +516,7 @@ Resource IDs may use integer keys according to the existing Prisma model.
 
 Do not infer production database state from `schema.prisma` alone.
 
-Before changing a schema or migration, inspect the existing migration history and migration documentation.
+Before changing the data model, inspect the current Prisma schema and the affected persistence code.
 
 ## Changes requiring analysis first
 
@@ -536,7 +534,7 @@ Before changing any of the following, inspect callers and the current contract:
 * logging fields;
 * proxy trust;
 * Prisma models;
-* migrations;
+* database models and relations;
 * public API behavior.
 
 Do not perform unrelated cleanup or broad refactors as part of a focused task.
@@ -555,12 +553,7 @@ npx tsc --noEmit
 npm run lint
 npm audit
 npm audit --omit=dev
-npm run migration:phase4:dry-run
-npm run migration:phase4:verify
-npm run db:clone-test:dry-run
 ```
-
-Do not run destructive migration or database-clone commands without explicit authorization and confirmation that the target is disposable.
 
 There is currently no automated application test suite configured. Do not recreate a removed test suite or add a testing dependency as an unrelated change.
 
@@ -603,7 +596,7 @@ The public bearer token is never passed to JWT verification.
 
 The documentation must describe implemented production behavior directly.
 
-Do not describe the V6 contract as future work, a migration plan, a transitional mechanism, a WIP state, or a planned frontend change.
+Do not describe the V6 contract as future work, a transitional mechanism, a WIP state, or a planned frontend change.
 
 Do not document `x-hacktrip-public-token` as part of the production API contract.
 
