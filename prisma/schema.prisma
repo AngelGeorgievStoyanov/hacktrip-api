@@ -1,16 +1,10 @@
-// Prisma schema — current database structure + the user/auth security target.
+// Prisma schema — current database structure and application data model.
 //
-// This file mirrors the tables, columns, indexes and foreign keys that exist in
-// the live database TODAY. On top of that it declares the user/auth security
-// target of the migration: `users.emailVerifiedAt`, the `users.status`
-// definition and the three token tables (`email_verification_tokens`,
-// `password_reset_tokens`, `refresh_tokens`). The migration tooling
-// (src/migration) applies those additions IN PLACE; nothing is generated from
-// this file and the database is not modified by it.
+// This schema describes the tables, columns, indexes, relations, and enums
+// used by the running application.
 //
 // ID policy:
-//  - users.id stays VARCHAR(36) UUID. It is NEVER converted to INT.
-//  - Every other primary key is INT AUTO_INCREMENT.
+//  - User IDs are VARCHAR(36) UUIDs; resource IDs are INT AUTO_INCREMENT.
 //  - Column names never start with `_` (no `_id`, `_ownerId`, `_ownerTripId`).
 //  - Foreign keys to users are VARCHAR(36): ownerId, userId, reqUserId.
 //  - Resource foreign keys are INT: tripId, pointId, tripGroupId, targetTypeId.
@@ -22,8 +16,6 @@
 //    `targetId` is a plain INT column with NO relation.
 //  - There are no trip_reports / comment_reports tables and no per-resource
 //    report models. `reports` + target_types covers all report targets.
-//  - NOTE: src/migration/* still references the older trip_reports /
-//    comment_reports design; that tooling will be aligned separately.
 //
 // Deletion behaviour mirrors the live FK constraints:
 //  - trip_groups -> trips, trips -> points, trips -> images, points -> images:
@@ -42,11 +34,8 @@
 //  - verify.userId has an index (ix_verify_user) but NO foreign key
 //    constraint in the live DB, so it is declared as a plain VARCHAR(36)
 //    column, not as a relation.
-//  - role/status are declared as Prisma enums for client type-safety only.
-//    The live MySQL columns are VARCHAR(8)/VARCHAR(12) with defaults
-//    'user'/'ACTIVE'; the target widens `status` to VARCHAR(20) with the
-//    default PENDING_VERIFICATION (a new user is unverified until the email is
-//    confirmed). Do not generate DDL from this file.
+//  - role/status are declared as Prisma enums for client type-safety.
+//    Their database columns use the corresponding VARCHAR values.
 //  - createdAt/updatedAt are NULL-able DATETIME(3) with no DB default, so no
 //    @default(now()) is declared. @updatedAt is client-side only (no DDL).
 //  - target_types currently holds: 1 tripGroup, 2 trip, 3 point, 4 image,
@@ -54,10 +43,9 @@
 //  - the auth token tables store only a sha256 hex `tokenHash`: the raw token
 //    never reaches the database. `expiresAt` is NOT NULL; `usedAt`/`revokedAt`
 //    mark consumption. `refresh_tokens` carries no `usedAt` (rotation revokes).
-//  - the legacy mixed `verify` table stays until the verified cleanup step
-//    after application cutover; it is not replaced destructively.
-//  - Legacy VARCHAR request/log columns (failedlogs.date, routenotfoundlogs.*)
-//    are kept as-is; they are part of the live structure.
+//  - `verify` stores the existing verification/reset records.
+//  - Request/log fields on `failedlogs` and `routenotfoundlogs` retain their
+//    current database types.
 
 generator client {
   provider = "prisma-client-js"
@@ -167,8 +155,7 @@ model Trip {
   countEdited  Int        @default(0)
   currency     String     @default("EUR") @db.VarChar(3)
   // Required invariants (V6 data model): every day row belongs to exactly one
-  // trip group and carries a user-selected ordinal. The migration pipeline
-  // (src/migration) backfills these before activation and refuses NULLs.
+  // trip group and carries a user-selected ordinal.
   dayNumber    Int
   tripGroupId  Int
   tripGroup    TripGroup @relation(fields: [tripGroupId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_trips_group")
@@ -193,16 +180,14 @@ model Point {
   // Geographic coordinates are required numeric values.
   lat         Float   @db.Double
   lng         Float   @db.Double
-  // Signed INT NOT NULL: the values are always numeric and the reorder flow
-  // temporarily writes negative markers. The migration DDL normalizes the
-  // legacy VARCHAR(45) column (src/migration/ddl.ts).
+  // Signed INT NOT NULL: values are numeric; the reorder flow temporarily
+  // writes negative markers.
   pointNumber Int
   ownerId     String  @db.VarChar(36)
   owner       User    @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_points_owner")
   countEdited Int?    @default(0)
-  // Required: every point belongs to exactly one day row (`trips.id`).
-  // Enforced by fk_points_trip after the migration's backfill + NOT NULL
-  // activation (src/migration); unattached legacy points are repaired first.
+  // Required: every point belongs to exactly one day row (`trips.id`),
+  // enforced by the `fk_points_trip` relation.
   tripId      Int
   trip        Trip    @relation(fields: [tripId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_points_trip")
 
@@ -262,7 +247,7 @@ model Verify {
 }
 
 // ---------------------------------------------------------------------------
-// User/auth security tokens (migration target): only the token hash is stored,
+// User/auth security tokens: only the token hash is stored,
 // the raw token never reaches the database. Every token is one-time and
 // expiring; `refresh_tokens` is revoked instead of consumed.
 // ---------------------------------------------------------------------------
