@@ -7,8 +7,6 @@
     "**/build/**",
     "**/dist/**",
     "**/coverage/**",
-    "**/src/migration/**",
-    "**/src/db/**",
     "**/*.d.ts",
     "**/*.min.js"
   ]
