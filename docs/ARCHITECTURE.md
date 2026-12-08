@@ -82,7 +82,7 @@ Repositories own Prisma persistence.
 
 Request-path repositories use the single shared Prisma client from `src/clients/prisma.ts`.
 
-Migration and maintenance tools are separate from the request path and may use narrowly scoped raw SQL where explicitly required.
+Maintenance operations are separate from the request path. Any raw SQL must be narrowly scoped and justified by the specific persistence operation.
 
 ### Mapping boundaries
 
@@ -132,10 +132,8 @@ Persistence mappers are separate from API mappers and convert persistence repres
 - `src/constants/`: reusable application constants and policy defaults.
 - `src/storage/`: image validation and object-storage adapters.
 - `src/startup/`: runtime initialization and cleanup.
-- `src/db/cloneTestDatabase.ts`: guarded disposable database-clone tooling.
-- `src/migration/`: guarded database migration tooling.
 - `src/utils/`: shared helpers.
-- `prisma/`: Prisma schema, seed data, and migrations.
+- `prisma/`: Prisma schema and seed data.
 - `build/`: generated TypeScript output and is not source of truth.
 
 ## Public API contract (V6)
@@ -365,7 +363,7 @@ The `/api/v1` endpoint inventory below is derived from the mounted routers and c
 | Resource                     | Methods and paths relative to `/api/v1`                                                                                                                                                                                                                                                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Auth                         | `POST /auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/confirm-password`, `/auth/forgot-password`, `/auth/reset-password`; `GET /auth/session`, `/auth/me`, `/auth/me/image`; `PUT /auth/me`, `/auth/me/password`; `POST /auth/me/image`; `DELETE /auth/me/image` |
-| Admin                        | `GET /admin/users` (allowlisted DB sorting by field/direction before pagination); `PUT` and `DELETE /admin/users/:userId`; `GET /admin/failed-login-logs`; `DELETE /admin/failed-login-logs`; `GET /admin/route-not-found-logs`; `GET /admin/images/cloud`, `/admin/images/database`, `/admin/images/orphans`                                                                                             |
+| Admin                        | `GET /admin/users` (allowlisted DB sorting by field/direction before pagination); `PUT` and `DELETE /admin/users/:userId`; `GET /admin/failed-login-logs`; `DELETE /admin/failed-login-logs`; `GET /admin/route-not-found-logs`; `GET /admin/images/cloud`, `/admin/images/database`, `/admin/images/orphans`                               |
 | Config                       | `GET /config/selects`, `/config/services`, `/config/social`                                                                                                                                                                                                                                                                                 |
 | Comments                     | `GET` and `POST /trip-groups/:tripGroupId/comments`; `/trips/:tripGroupId/days/:tripId/comments`; `/points/:pointId/comments`; `/images/:imageId/comments`; `PUT` and `DELETE /comments/:commentId`; `GET` and `POST /comments/:commentId/replies`; `PUT` and `DELETE /replies/:replyId`                                                    |
 | Trips and days               | `GET /trips`, `/trips/:tripGroupId`; `POST /trips`, `/trips/:tripGroupId/days`, `/trips/:tripGroupId/days/:tripId/images`; `PUT /trips/:tripGroupId/days/reorder`, `/trips/:tripGroupId/days/:tripId`; `DELETE /trips/:tripGroupId`, `/trips/:tripGroupId/days/:tripId`                                                                     |
@@ -1207,8 +1205,6 @@ Polymorphic social/report targets use target type plus `targetId` where defined 
 
 Production database state cannot be inferred solely from `schema.prisma`.
 
-Migration state must be verified using the migration history and migration documentation.
-
 ## Runtime configuration
 
 Runtime configuration is loaded before the server begins accepting requests.
@@ -1308,21 +1304,6 @@ npm run lint
 npm audit
 npm audit --omit=dev
 ```
-
-Read-only migration checks:
-
-```bash
-npm run migration:phase4:dry-run
-npm run migration:phase4:verify
-```
-
-Database clone inspection:
-
-```bash
-npm run db:clone-test:dry-run
-```
-
-The live database-clone operation is guarded and may drop/recreate its configured disposable target. It must not be run against a non-disposable database.
 
 Generated `build/` output is not edited manually.
 
