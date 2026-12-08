@@ -40,12 +40,7 @@ export class AdminUserService {
       this.users.countUsers(roleFilter, usersQuery.status),
     ]);
 
-    return toAdminPageDto(
-      toAuthUserDtoList(rows),
-      total,
-      usersQuery.page,
-      usersQuery.pageSize,
-    );
+    return toAdminPageDto(toAuthUserDtoList(rows), total, usersQuery.page, usersQuery.pageSize);
   }
 
   async assertCanManageUser(actor: TripActor, rawUserId: string): Promise<void> {

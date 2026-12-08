@@ -20,12 +20,7 @@ export interface ProfileUpdate {
 }
 
 export type AdminUserSortField =
-  | 'lastLogin'
-  | 'registrationDate'
-  | 'lastProfileUpdate'
-  | 'loginCount'
-  | 'email'
-  | 'name';
+  'lastLogin' | 'registrationDate' | 'lastProfileUpdate' | 'loginCount' | 'email' | 'name';
 
 const authUserSelect = {
   id: true,

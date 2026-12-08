@@ -26,7 +26,6 @@ export function parseAdminPagination(query: unknown): AdminPagination {
   return { page, pageSize, skip: (page - 1) * pageSize };
 }
 
-
 export function parseAdminUsersQuery(query: unknown): AdminUsersQuery & AdminPagination {
   const result = adminUsersQuerySchema.safeParse(query);
   if (!result.success) {
