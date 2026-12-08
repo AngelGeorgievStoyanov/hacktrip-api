@@ -82,7 +82,7 @@ Repositories own Prisma persistence.
 
 Request-path repositories use the single shared Prisma client from `src/clients/prisma.ts`.
 
-Migration and maintenance tools are separate from the request path and may use narrowly scoped raw SQL where explicitly required.
+Maintenance operations are separate from the request path. Any raw SQL must be narrowly scoped and justified by the specific persistence operation.
 
 ### Mapping boundaries
 
@@ -132,10 +132,8 @@ Persistence mappers are separate from API mappers and convert persistence repres
 - `src/constants/`: reusable application constants and policy defaults.
 - `src/storage/`: image validation and object-storage adapters.
 - `src/startup/`: runtime initialization and cleanup.
-- `src/db/cloneTestDatabase.ts`: guarded disposable database-clone tooling.
-- `src/migration/`: guarded database migration tooling.
 - `src/utils/`: shared helpers.
-- `prisma/`: Prisma schema, seed data, and migrations.
+- `prisma/`: Prisma schema and seed data.
 - `build/`: generated TypeScript output and is not source of truth.
 
 ## Public API contract (V6)
@@ -1207,8 +1205,6 @@ Polymorphic social/report targets use target type plus `targetId` where defined 
 
 Production database state cannot be inferred solely from `schema.prisma`.
 
-Migration state must be verified using the migration history and migration documentation.
-
 ## Runtime configuration
 
 Runtime configuration is loaded before the server begins accepting requests.
@@ -1308,21 +1304,6 @@ npm run lint
 npm audit
 npm audit --omit=dev
 ```
-
-Read-only migration checks:
-
-```bash
-npm run migration:phase4:dry-run
-npm run migration:phase4:verify
-```
-
-Database clone inspection:
-
-```bash
-npm run db:clone-test:dry-run
-```
-
-The live database-clone operation is guarded and may drop/recreate its configured disposable target. It must not be run against a non-disposable database.
 
 Generated `build/` output is not edited manually.
 
