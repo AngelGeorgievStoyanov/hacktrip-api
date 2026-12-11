@@ -171,7 +171,7 @@ Rotation behavior:
 
 The emailed verification and password-reset links are constructed as `<appUrl><path>?token=<rawToken>` (the raw token is URL-encoded).
 
-- `appUrl` = `AUTH_APP_URL` (default `https://www.hack-trip.com`; trailing slash trimmed).
+- `appUrl` = `AUTH_APP_URL` when it is a valid absolute URL; otherwise defaults to `https://www.hack-trip.com` in production and `http://localhost:3000` outside production. Production rejects non-HTTPS and localhost values by falling back to the canonical site URL. Trailing slashes are trimmed.
 - Verification path = `AUTH_VERIFY_EMAIL_PATH` (default `/verify-email`).
 - Password-reset path = `AUTH_PASSWORD_RESET_PATH` (default `/reset-password`).
 - A leading `/` is added to the path when it is not already present.
