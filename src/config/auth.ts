@@ -63,7 +63,9 @@ function resolveAppUrl(env: AuthEnvironmentSource, production: boolean): string 
     hostname === '[::1]';
 
   if (production && (parsed.protocol !== 'https:' || isLocalAddress)) {
-    console.warn('[auth] AUTH_APP_URL must be a public HTTPS URL in production; using the canonical site URL.');
+    console.warn(
+      '[auth] AUTH_APP_URL must be a public HTTPS URL in production; using the canonical site URL.',
+    );
     return DEFAULT_PRODUCTION_APP_URL;
   }
 
@@ -131,7 +133,7 @@ function loadAuthConfig(env: AuthEnvironmentSource = process.env): AuthConfig {
       DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
     ),
     recaptchaV2SecretKey: env['RECAPTCHA_V2_SECRET_KEY']?.trim() ?? '',
-    appUrl: (env['AUTH_APP_URL']?.trim() ?? CONNECTIONURL).replace(/\/+$/, ''),
+    appUrl: resolveAppUrl(env, production),
     verifyEmailPath: verifyEmailPath.startsWith('/') ? verifyEmailPath : `/${verifyEmailPath}`,
     passwordResetPath: passwordResetPath.startsWith('/')
       ? passwordResetPath
