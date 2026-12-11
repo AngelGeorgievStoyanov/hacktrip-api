@@ -1,5 +1,4 @@
-﻿import { CONNECTIONURL } from '../utils/baseUrl';
-import {
+﻿import {
   DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   DEFAULT_RATE_LIMIT_EMAIL_MAX,
   DEFAULT_RATE_LIMIT_MAX,
@@ -39,6 +38,39 @@ export interface AuthConfig {
 }
 
 type AuthEnvironmentSource = Record<string, string | undefined>;
+
+const DEFAULT_PRODUCTION_APP_URL = 'https://www.hack-trip.com';
+const DEFAULT_DEVELOPMENT_APP_URL = 'http://localhost:3000';
+
+function resolveAppUrl(env: AuthEnvironmentSource, production: boolean): string {
+  const configured = env['AUTH_APP_URL']?.trim();
+  const fallback = production ? DEFAULT_PRODUCTION_APP_URL : DEFAULT_DEVELOPMENT_APP_URL;
+  if (!configured) return fallback;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(configured);
+  } catch {
+    console.warn('[auth] AUTH_APP_URL is invalid; using the environment default.');
+    return fallback;
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const isLocalAddress =
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]';
+
+  if (production && (parsed.protocol !== 'https:' || isLocalAddress)) {
+    console.warn(
+      '[auth] AUTH_APP_URL must be a public HTTPS URL in production; using the canonical site URL.',
+    );
+    return DEFAULT_PRODUCTION_APP_URL;
+  }
+
+  return configured.replace(/\/+$/, '');
+}
 
 function isProduction(env: AuthEnvironmentSource): boolean {
   return env['NODE_ENV'] === 'production';
@@ -101,7 +133,7 @@ function loadAuthConfig(env: AuthEnvironmentSource = process.env): AuthConfig {
       DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
     ),
     recaptchaV2SecretKey: env['RECAPTCHA_V2_SECRET_KEY']?.trim() ?? '',
-    appUrl: (env['AUTH_APP_URL']?.trim() ?? CONNECTIONURL).replace(/\/+$/, ''),
+    appUrl: resolveAppUrl(env, production),
     verifyEmailPath: verifyEmailPath.startsWith('/') ? verifyEmailPath : `/${verifyEmailPath}`,
     passwordResetPath: passwordResetPath.startsWith('/')
       ? passwordResetPath
