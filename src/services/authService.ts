@@ -286,10 +286,16 @@ export class AuthService {
 
     if (row.revokedAt !== null) {
       // Recover the exact successor if the browser lost the Set-Cookie response.
-      const withinRecoveryWindow = now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
+      const withinRecoveryWindow =
+        now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
       if (withinRecoveryWindow) {
         const successor = await this.refreshTokens.findByHash(nextTokenHash);
-        if (successor && successor.userId === row.userId && successor.revokedAt === null && successor.expiresAt.getTime() > now.getTime()) {
+        if (
+          successor &&
+          successor.userId === row.userId &&
+          successor.revokedAt === null &&
+          successor.expiresAt.getTime() > now.getTime()
+        ) {
           const user = await this.users.findById(row.userId);
           if (!user) throw ApiError.refreshTokenInvalid();
           this.assertAccountUsable(user);
@@ -317,7 +323,9 @@ export class AuthService {
       throw error;
     }
 
-    const refreshTokenExpiresAt = new Date(now.getTime() + this.config.refreshTokenTtlSeconds * 1000);
+    const refreshTokenExpiresAt = new Date(
+      now.getTime() + this.config.refreshTokenTtlSeconds * 1000,
+    );
     const rotated = await this.refreshTokens.rotate(row.id, {
       userId: user.id,
       tokenHash: nextTokenHash,
@@ -329,7 +337,13 @@ export class AuthService {
       // A concurrent request already rotated this token; return the same successor.
       const consumedRow = await this.refreshTokens.findByHash(hashToken(rawRefreshToken));
       const successor = await this.refreshTokens.findByHash(nextTokenHash);
-      if (consumedRow?.revokedAt && now.getTime() - consumedRow.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS && successor?.userId === user.id && successor.revokedAt === null && successor.expiresAt.getTime() > now.getTime()) {
+      if (
+        consumedRow?.revokedAt &&
+        now.getTime() - consumedRow.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS &&
+        successor?.userId === user.id &&
+        successor.revokedAt === null &&
+        successor.expiresAt.getTime() > now.getTime()
+      ) {
         return this.createSessionResult(user, nextRefreshToken, successor.expiresAt);
       }
       throw ApiError.refreshTokenInvalid();
@@ -347,12 +361,18 @@ export class AuthService {
       if (!row) return toSessionPresenceResponse(false);
 
       if (row.revokedAt !== null) {
-        const withinRecoveryWindow = now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
+        const withinRecoveryWindow =
+          now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
         if (!withinRecoveryWindow) return toSessionPresenceResponse(false);
 
         const nextToken = deriveRefreshToken(rawRefreshToken, this.config.accessTokenSecret);
         const successor = await this.refreshTokens.findByHash(hashToken(nextToken));
-        if (!successor || successor.userId !== row.userId || successor.revokedAt !== null || successor.expiresAt.getTime() <= now.getTime()) {
+        if (
+          !successor ||
+          successor.userId !== row.userId ||
+          successor.revokedAt !== null ||
+          successor.expiresAt.getTime() <= now.getTime()
+        ) {
           return toSessionPresenceResponse(false);
         }
       } else if (row.expiresAt.getTime() <= now.getTime()) {
