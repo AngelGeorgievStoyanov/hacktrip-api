@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import {
   ACCESS_TOKEN_TYPE,
@@ -23,6 +23,13 @@ export function generateOpaqueToken(): string {
 
 export function hashToken(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
+}
+
+/** Derives the same successor for a repeated refresh attempt without storing plaintext tokens. */
+export function deriveRefreshToken(rawToken: string, secret: string): string {
+  return createHmac('sha256', secret)
+    .update('hacktrip-refresh-v1:' + rawToken)
+    .digest('hex');
 }
 
 /** `users.id` is a VARCHAR(36) UUID without a database default. */
