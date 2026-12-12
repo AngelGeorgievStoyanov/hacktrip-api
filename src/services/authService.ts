@@ -390,11 +390,19 @@ export class AuthService {
     }
   }
 
-  /** Idempotent by design: an unknown or already revoked session still logs out. */
+  /** Idempotent logout also closes a successor if refresh rotated concurrently. */
   async logout(rawRefreshToken: string | null): Promise<MessageResponse> {
     if (rawRefreshToken) {
+      const now = new Date();
       const row = await this.refreshTokens.findByHash(hashToken(rawRefreshToken));
-      if (row?.revokedAt === null) await this.refreshTokens.revoke(row.id, new Date());
+      if (row) {
+        if (row.revokedAt === null) await this.refreshTokens.revoke(row.id, now);
+
+        // A successor may have been created between the lookup and revocation.
+        // Revoking its hash is harmless when no rotation took place.
+        const successor = deriveRefreshToken(rawRefreshToken, this.config.accessTokenSecret);
+        await this.refreshTokens.revokeByHash(hashToken(successor), now);
+      }
     }
 
     return toMessageResponse('Logged out.');

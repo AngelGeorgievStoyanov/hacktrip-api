@@ -59,10 +59,16 @@ export class RefreshTokenRepository {
   }
 
   async revoke(tokenId: number, revokedAt: Date): Promise<void> {
-    await this.prisma.refreshToken.update({
-      where: { id: tokenId },
+    await this.prisma.refreshToken.updateMany({
+      where: { id: tokenId, revokedAt: null },
       data: { revokedAt },
-      select: { id: true },
+    });
+  }
+
+  async revokeByHash(tokenHash: string, revokedAt: Date): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt },
     });
   }
 
