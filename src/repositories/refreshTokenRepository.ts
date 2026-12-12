@@ -33,6 +33,31 @@ export class RefreshTokenRepository {
     return this.prisma.refreshToken.findUnique({ where: { tokenHash }, select: tokenSelect });
   }
 
+  /** Atomically consumes one token and creates its deterministic successor. */
+  async rotate(
+    tokenId: number,
+    data: { userId: string; tokenHash: string; expiresAt: Date; rotatedAt: Date },
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (transaction) => {
+      const consumed = await transaction.refreshToken.updateMany({
+        where: { id: tokenId, revokedAt: null },
+        data: { revokedAt: data.rotatedAt },
+      });
+      if (consumed.count !== 1) return false;
+
+      await transaction.refreshToken.create({
+        data: {
+          userId: data.userId,
+          tokenHash: data.tokenHash,
+          expiresAt: data.expiresAt,
+          createdAt: data.rotatedAt,
+        },
+        select: { id: true },
+      });
+      return true;
+    });
+  }
+
   async revoke(tokenId: number, revokedAt: Date): Promise<void> {
     await this.prisma.refreshToken.update({
       where: { id: tokenId },
