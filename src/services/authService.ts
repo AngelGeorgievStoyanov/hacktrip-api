@@ -342,9 +342,22 @@ export class AuthService {
     if (!rawRefreshToken) return toSessionPresenceResponse(false);
 
     try {
+      const now = new Date();
       const row = await this.refreshTokens.findByHash(hashToken(rawRefreshToken));
-      if (row?.revokedAt !== null) return toSessionPresenceResponse(false);
-      if (row.expiresAt.getTime() <= Date.now()) return toSessionPresenceResponse(false);
+      if (!row) return toSessionPresenceResponse(false);
+
+      if (row.revokedAt !== null) {
+        const withinRecoveryWindow = now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
+        if (!withinRecoveryWindow) return toSessionPresenceResponse(false);
+
+        const nextToken = deriveRefreshToken(rawRefreshToken, this.config.accessTokenSecret);
+        const successor = await this.refreshTokens.findByHash(hashToken(nextToken));
+        if (!successor || successor.userId !== row.userId || successor.revokedAt !== null || successor.expiresAt.getTime() <= now.getTime()) {
+          return toSessionPresenceResponse(false);
+        }
+      } else if (row.expiresAt.getTime() <= now.getTime()) {
+        return toSessionPresenceResponse(false);
+      }
 
       const user = await this.users.findById(row.userId);
       if (!user) return toSessionPresenceResponse(false);
