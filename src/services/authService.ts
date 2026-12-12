@@ -20,6 +20,7 @@ import type {
 import { type ImageDto } from '../model/image';
 import { ApiError } from '../utils/apiError';
 import {
+  deriveRefreshToken,
   generateOpaqueToken,
   generateUserId,
   hashPassword,
@@ -67,6 +68,8 @@ export interface LoginContext {
   ip: string;
   userAgent: string;
 }
+
+const REFRESH_RECOVERY_WINDOW_MS = 30 * 1000;
 
 interface LoginFailureBucket {
   windowStartedAt: number;
@@ -278,9 +281,23 @@ export class AuthService {
     const now = new Date();
     if (!row) throw ApiError.refreshTokenInvalid();
 
+    const nextRefreshToken = deriveRefreshToken(rawRefreshToken, this.config.accessTokenSecret);
+    const nextTokenHash = hashToken(nextRefreshToken);
+
     if (row.revokedAt !== null) {
-      // A spent token came back: the session chain is compromised, so every
-      // active refresh session of that account is revoked.
+      // Recover the exact successor if the browser lost the Set-Cookie response.
+      const withinRecoveryWindow = now.getTime() - row.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS;
+      if (withinRecoveryWindow) {
+        const successor = await this.refreshTokens.findByHash(nextTokenHash);
+        if (successor && successor.userId === row.userId && successor.revokedAt === null && successor.expiresAt.getTime() > now.getTime()) {
+          const user = await this.users.findById(row.userId);
+          if (!user) throw ApiError.refreshTokenInvalid();
+          this.assertAccountUsable(user);
+          return this.createSessionResult(user, nextRefreshToken, successor.expiresAt);
+        }
+      }
+
+      // Outside the recovery window, a spent token remains a reuse signal.
       await this.refreshTokens.revokeAllForUser(row.userId, now);
       throw ApiError.refreshTokenReused();
     }
@@ -300,8 +317,25 @@ export class AuthService {
       throw error;
     }
 
-    await this.refreshTokens.revoke(row.id, now);
-    return this.issueSession(user);
+    const refreshTokenExpiresAt = new Date(now.getTime() + this.config.refreshTokenTtlSeconds * 1000);
+    const rotated = await this.refreshTokens.rotate(row.id, {
+      userId: user.id,
+      tokenHash: nextTokenHash,
+      expiresAt: refreshTokenExpiresAt,
+      rotatedAt: now,
+    });
+
+    if (!rotated) {
+      // A concurrent request already rotated this token; return the same successor.
+      const consumedRow = await this.refreshTokens.findByHash(hashToken(rawRefreshToken));
+      const successor = await this.refreshTokens.findByHash(nextTokenHash);
+      if (consumedRow?.revokedAt && now.getTime() - consumedRow.revokedAt.getTime() <= REFRESH_RECOVERY_WINDOW_MS && successor?.userId === user.id && successor.revokedAt === null && successor.expiresAt.getTime() > now.getTime()) {
+        return this.createSessionResult(user, nextRefreshToken, successor.expiresAt);
+      }
+      throw ApiError.refreshTokenInvalid();
+    }
+
+    return this.createSessionResult(user, nextRefreshToken, refreshTokenExpiresAt);
   }
 
   async sessionPresence(rawRefreshToken: string | null): Promise<SessionPresenceResponse> {
@@ -505,13 +539,17 @@ export class AuthService {
       expiresAt: refreshTokenExpiresAt,
     });
 
+    return this.createSessionResult(user, rawRefreshToken, refreshTokenExpiresAt);
+  }
+
+  private createSessionResult(user: AuthUserRecord, refreshToken: string, refreshTokenExpiresAt: Date): AuthSessionResult {
     return {
       session: toAuthSessionDto(
         user,
         signAccessToken(user.id, this.config.accessTokenSecret, this.config.accessTokenTtlSeconds),
         this.config.accessTokenTtlSeconds,
       ),
-      refreshToken: rawRefreshToken,
+      refreshToken,
       refreshTokenExpiresAt,
     };
   }
