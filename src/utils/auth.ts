@@ -27,7 +27,9 @@ export function hashToken(rawToken: string): string {
 
 /** Derives the same successor for a repeated refresh attempt without storing plaintext tokens. */
 export function deriveRefreshToken(rawToken: string, secret: string): string {
-  return createHmac('sha256', secret).update('hacktrip-refresh-v1:' + rawToken).digest('hex');
+  return createHmac('sha256', secret)
+    .update('hacktrip-refresh-v1:' + rawToken)
+    .digest('hex');
 }
 
 /** `users.id` is a VARCHAR(36) UUID without a database default. */

@@ -575,7 +575,11 @@ export class AuthService {
     return this.createSessionResult(user, rawRefreshToken, refreshTokenExpiresAt);
   }
 
-  private createSessionResult(user: AuthUserRecord, refreshToken: string, refreshTokenExpiresAt: Date): AuthSessionResult {
+  private createSessionResult(
+    user: AuthUserRecord,
+    refreshToken: string,
+    refreshTokenExpiresAt: Date,
+  ): AuthSessionResult {
     return {
       session: toAuthSessionDto(
         user,
