@@ -44,13 +44,13 @@ export class AdminUserService {
   }
 
   async assertCanManageUser(actor: TripActor, rawUserRef: string): Promise<void> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
   }
 
   async getUserProfileImage(actor: TripActor, rawUserRef: string): Promise<ImageDto | null> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
@@ -62,7 +62,7 @@ export class AdminUserService {
     rawUserRef: string,
     filePath: string,
   ): Promise<ImageDto> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
@@ -70,7 +70,7 @@ export class AdminUserService {
   }
 
   async removeUserProfileImage(actor: TripActor, rawUserRef: string): Promise<void> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
@@ -78,7 +78,7 @@ export class AdminUserService {
   }
 
   async updateUser(actor: TripActor, rawUserRef: string, body: unknown): Promise<AuthUserDto> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const existing = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, existing);
 
@@ -129,7 +129,7 @@ export class AdminUserService {
 
   /** The database refuses the delete while the account still owns content. */
   async deleteUser(actor: TripActor, rawUserRef: string): Promise<void> {
-    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_REF_LENGTH);
     const existing = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, existing);
 
