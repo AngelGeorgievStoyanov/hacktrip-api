@@ -95,7 +95,7 @@ Administrative rate limit (applied to every admin endpoint):
 - Endpoints that declare no body/query/params must receive an empty corresponding part; a non-empty undeclared part is rejected with `400 VALIDATION_ERROR`.
 - A rejected request is `400` with code `VALIDATION_ERROR` and a message naming the offending field. At most 3 issues are reported per validation failure.
 - Numeric fields in a JSON body must use actual JSON numbers; numeric strings and booleans are rejected. Integer fields reject fractional values. `null` is rejected unless that specific schema explicitly allows it (for example, `lat` and `lng` in `PUT /points/:pointId`, where `null` clears the coordinate).
-- Numeric query parameters arrive as strings and are parsed to numbers by their query schemas; route parameters are validated as digit strings (positive integer ids) or 32-character lowercase-hex public references (`userRef`).
+- Numeric query parameters arrive as strings and are parsed to numbers by their query schemas; route parameters are validated as digit strings (positive integer ids) or 36-character usr_-prefixed public references (`userRef`).
 - Before route validation, the global `trimRequestBody` middleware recursively trims string values in parsed JSON and URL-encoded bodies. It applies to ordinary text fields, including passwords, and does not mutate non-string values.
 - Field names containing `token` or `captcha` are opaque exceptions: their values are preserved byte-for-byte and are validated without trimming. Opaque tokens and CAPTCHA response tokens containing whitespace are rejected.
 - Multipart image requests are parsed by route-specific Multer middleware. After Multer has parsed the request, the upload middleware applies the same text normalization to `req.body`; uploaded file data is never trimmed or modified by this step. Current image-upload endpoints accept only the `file` binary part and reject additional text fields.
@@ -123,7 +123,7 @@ Administrative rate limit (applied to every admin endpoint):
 - Type: JWT (HS256).
 - Secret: `JWT_ACCESS_SECRET` (required; the API refuses to start without it).
 - Payload claims: `{ sub: <userRef>, type: 'access' }`.
-- `sub` is the opaque public user reference (32 lowercase hexadecimal characters). The backend resolves it to the internal `users.id` UUID. Role and status are NOT taken from token claims; they are always read from the database row.
+- `sub` is the opaque public user reference (`usr_` followed by 32 lowercase hexadecimal characters). The backend resolves it to the internal `users.id` UUID. Role and status are NOT taken from token claims; they are always read from the database row.
 - Expiry: `ACCESS_TOKEN_EXPIRES_IN` seconds; default `900` (15 minutes).
 
 ### 2.2 Refresh token
@@ -493,7 +493,7 @@ The auth/profile endpoints return `ProfileDto` (inside `{ "user": ... }` and ins
 
 ```text
 {
-  "userRef": "<32-character public reference>",
+  "userRef": "<usr_ followed by 32 lowercase hex characters>",
   "email": "<string>",
   "firstName": "<string>",
   "lastName": "<string>",
@@ -1684,7 +1684,7 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
 ### 16.2 PUT `/admin/users/:userRef`
 
 - Role: `admin` or `manager` on the route. `admin` may update any target account and assign all fields. `manager` may update only a target whose current database role is `user`; attempts to update a `manager` or `admin` target are rejected with `403 FORBIDDEN`. Managers may assign only `firstName`, `lastName`, `status` and `emailVerified`; a request containing `email`, `role` or `password` is rejected with `403 FORBIDDEN` ("Only an admin can change email, role or password.").
-- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
+- Path params (strict): `{ userRef: 36-character usr_-prefixed public reference }`.
 - Body (strict): `{ firstName?, lastName?, email?, role?, status?, emailVerified?, password? }` (at least one required).
 
   - `email` is trimmed, lowercased and pattern-checked (admin only); changing it clears the previous email verification.
@@ -1703,14 +1703,14 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
 ### 16.2.1 GET `/admin/users/:userRef/image`
 
 - Role: `admin` or `manager`. Admin may access any target user; manager may access only a target whose current database role is `user`.
-- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
+- Path params (strict): `{ userRef: 36-character usr_-prefixed public reference }`.
 - Response `200`: `ImageDto` or `null` when the target user has no profile image.
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`.
 
 ### 16.2.2 POST `/admin/users/:userRef/image`
 
 - Role and target scope: same as `GET /admin/users/:userRef/image`.
-- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
+- Path params (strict): `{ userRef: 36-character usr_-prefixed public reference }`.
 - Multipart: field `file`, exactly one file and no text fields; follows the shared image-upload contract in §11.2.
 - The target-user authorization check runs before the upload middleware stores the file.
 - Response `201`: `ImageDto`.
@@ -1720,7 +1720,7 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
 ### 16.2.3 DELETE `/admin/users/:userRef/image`
 
 - Role and target scope: same as `GET /admin/users/:userRef/image`.
-- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
+- Path params (strict): `{ userRef: 36-character usr_-prefixed public reference }`.
 - Response `204` (empty).
 - Removes the target user's profile image and its thumbnail using the existing profile-image service.
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`.
@@ -1728,7 +1728,7 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
 ### 16.3 DELETE `/admin/users/:userRef`
 
 - Role: `admin` or `manager`. `admin` may delete targets of any role; `manager` may delete only targets whose current database role is `user`. Attempts by a manager to delete a `manager` or `admin` target are rejected with `403 FORBIDDEN`.
-- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
+- Path params (strict): `{ userRef: 36-character usr_-prefixed public reference }`.
 - Response `204` (empty).
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`; user still owns trips/days/points/comments -> `409 CONFLICT` ("The account still owns trips, days, points or comments.").
 
@@ -1947,7 +1947,7 @@ All schemas are `.strict()` unless noted. Numeric fields in a JSON body must use
 - `requiredInt({min,max})`: `number().int().min.max` — required; a missing, null, boolean, string, fractional or non-integer value is rejected (no default).
 - `optionalInt({min,max})`: preprocess `''`/`null` -> `undefined`, then `coerce.number().int().min.max.optional()`.
 - `positiveIdParam`: `z.string().regex(/^\d+$/)` and refine 1..2147483647.
-- `userRefParam`: `z.string().regex(/^[0-9a-f]{32}$/)`.
+- `userRefParam`: `z.string().regex(/^usr_[0-9a-f]{32}$/)`.
 - `positiveId`: `z.number().int().min(1).max(2147483647)` — a true JSON number id, used in JSON-body schemas.
 - `positiveIdQuery`: `z.coerce.number().int().min(1).max(2147483647)` — the query-string variant used by the DELETE query schemas (query values arrive as strings).
 - `targetTypeInput`: trim and lowercase, then enum `['tripgroup','day','trip','point','image','comment']`; `day` and `trip` both resolve to canonical `trip`. Schema acceptance is separate from Social Config authorization, which may reject a valid target/action pair with `403 FORBIDDEN`.
@@ -2019,7 +2019,7 @@ The new trip-data endpoints do not accept query parameters unless explicitly doc
 
 | Schema                | Params                                                                           |
 | --------------------- | -------------------------------------------------------------------------------- |
-| `userRefParams`        | `userRef` (32-character lowercase-hex public reference)                                                                  |
+| `userRefParams`        | `userRef` (36-character usr_-prefixed public reference)                                                                  |
 | `tripIdOnlyParams`    | `tripId` (positive int) — a day row's `trips.id`                                 |
 | `tripDayParams`       | `tripGroupId`, `tripId` (both positive int; `tripId` = the day row's `trips.id`) |
 | `pointIdParams`       | `pointId` (positive int)                                                         |
