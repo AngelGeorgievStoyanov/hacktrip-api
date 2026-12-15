@@ -510,7 +510,7 @@ Do not use client filenames as storage object keys.
 
 Use Prisma through the shared client.
 
-User IDs remain UUID strings.
+Database user IDs remain UUID strings and must never be serialized into frontend DTOs or access-token claims. API-facing account identity uses the stored publicRef.
 
 Resource IDs may use integer keys according to the existing Prisma model.
 
