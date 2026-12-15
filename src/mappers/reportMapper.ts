@@ -87,7 +87,6 @@ export function toAdminReportDto(
 ): AdminReportDto {
   return {
     id: report.id,
-    userId: report.userId,
     targetType,
     targetId: report.targetId,
     target,
