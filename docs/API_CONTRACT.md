@@ -1793,12 +1793,11 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
   "reqBody": null | "<JSON string>",
   "reqParams": null | "<JSON string>",
   "reqIp": null | "<string>",
-  "reqUserId": null | "<uuid>",
   "reqUserEmail": null | "<string>"
 }
 ```
 
-> The list endpoint now returns the stored diagnostic detail fields. Sensitive values are represented by `[REDACTED]`; the presence and name of each sensitive field remain visible.
+> The list endpoint returns diagnostic details without the internal actor UUID. Canonical UUID values are redacted from stored URL, header, query, body and parameter diagnostics before they are returned.
 
 ### 16.7 GET `/admin/images/cloud`
 
@@ -1869,7 +1868,6 @@ Response:
 ```text
 {
   "id": 0,
-  "userId": "<reporter-user-id>",
   "targetType": "tripGroup" | "trip" | "point" | "image" | "comment",
   "targetId": 0,
   "target": {
@@ -1885,7 +1883,6 @@ Response:
 }
 ```
 
-- `userId` identifies the user who submitted the report.
 - `target` is a safe, type-specific summary resolved by the backend, not a raw database record.
 - If the referenced content no longer exists or cannot be resolved, `target` is `null`; `targetType` and `targetId` remain available.
 - Target summaries include only the fields needed to identify the reported content. They do not expose owner records, storage file paths, or arbitrary database columns.
