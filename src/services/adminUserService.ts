@@ -1,6 +1,6 @@
 import { Prisma, UserRole, UserStatus } from '@prisma/client';
 import { CLIENT_CONTROLLED_USER_FIELDS } from '../constants/admin';
-import { MAX_USER_ID_LENGTH } from '../constants/auth';
+import { MAX_USER_REF_LENGTH } from '../constants/auth';
 import { type AuthUserDto, type AuthUserRecord } from '../model/auth';
 import { type ImageDto } from '../model/image';
 import { type AdminPage } from '../model/admin';
@@ -43,43 +43,43 @@ export class AdminUserService {
     return toAdminPageDto(toAuthUserDtoList(rows), total, usersQuery.page, usersQuery.pageSize);
   }
 
-  async assertCanManageUser(actor: TripActor, rawUserId: string): Promise<void> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const user = await this.requireUser(userId);
+  async assertCanManageUser(actor: TripActor, rawUserRef: string): Promise<void> {
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
   }
 
-  async getUserProfileImage(actor: TripActor, rawUserId: string): Promise<ImageDto | null> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const user = await this.requireUser(userId);
+  async getUserProfileImage(actor: TripActor, rawUserRef: string): Promise<ImageDto | null> {
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
-    return this.auth.getProfileImage(userId);
+    return this.auth.getProfileImage(user.id);
   }
 
   async setUserProfileImage(
     actor: TripActor,
-    rawUserId: string,
+    rawUserRef: string,
     filePath: string,
   ): Promise<ImageDto> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const user = await this.requireUser(userId);
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
-    return this.auth.setProfileImage(userId, filePath);
+    return this.auth.setProfileImage(user.id, filePath);
   }
 
-  async removeUserProfileImage(actor: TripActor, rawUserId: string): Promise<void> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const user = await this.requireUser(userId);
+  async removeUserProfileImage(actor: TripActor, rawUserRef: string): Promise<void> {
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const user = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, user);
 
-    return this.auth.removeProfileImage(userId);
+    return this.auth.removeProfileImage(user.id);
   }
 
-  async updateUser(actor: TripActor, rawUserId: string, body: unknown): Promise<AuthUserDto> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const existing = await this.requireUser(userId);
+  async updateUser(actor: TripActor, rawUserRef: string, body: unknown): Promise<AuthUserDto> {
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const existing = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, existing);
 
     const record = asRecord(body, 'Request body');
@@ -124,17 +124,17 @@ export class AdminUserService {
       if (collision) throw ApiError.conflict('Another account already uses this email address.');
     }
 
-    return toAuthUserDto(await this.users.updateAdmin(userId, update));
+    return toAuthUserDto(await this.users.updateAdmin(existing.id, update));
   }
 
   /** The database refuses the delete while the account still owns content. */
-  async deleteUser(actor: TripActor, rawUserId: string): Promise<void> {
-    const userId = requireTrimmedString(rawUserId, 'userId', MAX_USER_ID_LENGTH);
-    const existing = await this.requireUser(userId);
+  async deleteUser(actor: TripActor, rawUserRef: string): Promise<void> {
+    const userRef = requireTrimmedString(rawUserRef, 'userRef', MAX_USER_ID_LENGTH);
+    const existing = await this.requireUserByRef(userRef);
     this.assertManagerTargetIsUser(actor, existing);
 
     try {
-      await this.users.remove(userId);
+      await this.users.remove(existing.id);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
         throw ApiError.conflict('The account still owns trips, days, points or comments.');
@@ -149,8 +149,8 @@ export class AdminUserService {
     }
   }
 
-  private async requireUser(userId: string): Promise<AuthUserRecord> {
-    const user = await this.users.findById(userId);
+  private async requireUserByRef(userRef: string): Promise<AuthUserRecord> {
+    const user = await this.users.findByPublicRef(userRef);
     if (!user) throw ApiError.notFound('User not found.');
 
     return user;
