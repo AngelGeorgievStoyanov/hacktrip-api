@@ -22,6 +22,7 @@ import { ApiError } from '../utils/apiError';
 import {
   deriveRefreshToken,
   generateOpaqueToken,
+  generatePublicRef,
   generateUserId,
   hashPassword,
   hashToken,
@@ -112,6 +113,7 @@ export class AuthService {
     try {
       user = await this.users.create({
         id: generateUserId(),
+        publicRef: generatePublicRef(),
         email,
         firstName,
         lastName,
@@ -266,8 +268,8 @@ export class AuthService {
    * the authority for existence and account state, and its role — never the
    * token claims — is what authorization sees.
    */
-  async resolveActor(actorId: string): Promise<AuthActor> {
-    const user = await this.users.findById(actorId);
+  async resolveActor(userRef: string): Promise<AuthActor> {
+    const user = await this.users.findByPublicRef(userRef);
     if (!user) throw ApiError.accountGone();
 
     this.assertAccountUsable(user);
@@ -591,7 +593,7 @@ export class AuthService {
     return {
       session: toAuthSessionDto(
         user,
-        signAccessToken(user.id, this.config.accessTokenSecret, this.config.accessTokenTtlSeconds),
+        signAccessToken(user.publicRef, this.config.accessTokenSecret, this.config.accessTokenTtlSeconds),
         this.config.accessTokenTtlSeconds,
       ),
       refreshToken,
