@@ -40,7 +40,6 @@ export interface RouteNotFoundLogSummary {
   reqParams: string | null;
   date: string | null;
   reqIp: string | null;
-  reqUserId: string | null;
   reqUserEmail: string | null;
 }
 
