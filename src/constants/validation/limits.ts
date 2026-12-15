@@ -2,7 +2,6 @@ import {
   MAX_EMAIL_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PASSWORD_LENGTH,
-  MAX_USER_ID_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from '../auth';
 import { MAX_FAILED_LOG_DELETE_IDS, MAX_FAILED_LOG_EMAIL_LENGTH } from '../failedLogs';
@@ -60,8 +59,6 @@ export const VALIDATION_LIMITS = {
   id: {
     min: 1,
     max: INT_MAX,
-    /** `users.id` is the only string id: a UUID in VARCHAR(36). */
-    uuidLength: MAX_USER_ID_LENGTH,
   },
   pagination: {
     page: { min: 1, max: MAX_PAGE, fallback: DEFAULT_PAGE },
