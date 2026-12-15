@@ -17,7 +17,7 @@ export const REFRESH_COOKIE_NAME = 'hack_trip_refresh';
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
 
 /** Maximum length of the opaque public user reference accepted by the API. */
-export const MAX_USER_REF_LENGTH = 32;
+export const MAX_USER_REF_LENGTH = 36;
 export const MAX_EMAIL_LENGTH = 45;
 export const MAX_NAME_LENGTH = 45;
 
