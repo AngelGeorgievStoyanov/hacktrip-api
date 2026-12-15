@@ -24,6 +24,7 @@ export type AdminUserSortField =
 
 const authUserSelect = {
   id: true,
+  publicRef: true,
   email: true,
   firstName: true,
   lastName: true,
@@ -58,9 +59,14 @@ export class AuthUserRepository {
     return this.prisma.user.findUnique({ where: { id: userId }, select: authUserSelect });
   }
 
+  async findByPublicRef(publicRef: string): Promise<AuthUserRecord | null> {
+    return this.prisma.user.findUnique({ where: { publicRef }, select: authUserSelect });
+  }
+
   /** New accounts start unverified; nothing else is client-controlled. */
   async create(data: {
     id: string;
+    publicRef: string;
     email: string;
     firstName: string;
     lastName: string;
@@ -69,6 +75,7 @@ export class AuthUserRepository {
     return this.prisma.user.create({
       data: {
         id: data.id,
+        publicRef: data.publicRef,
         email: data.email,
         firstName: data.firstName,
         lastName: data.lastName,
