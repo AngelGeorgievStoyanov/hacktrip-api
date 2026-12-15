@@ -32,13 +32,18 @@ export function deriveRefreshToken(rawToken: string, secret: string): string {
     .digest('hex');
 }
 
-/** `users.id` is a VARCHAR(36) UUID without a database default. */
+/** `users.id` is a VARCHAR(36) UUID kept exclusively inside the backend. */
 export function generateUserId(): string {
   return randomUUID();
 }
 
-export function signAccessToken(userId: string, secret: string, ttlSeconds: number): string {
-  return jwt.sign({ sub: userId, type: ACCESS_TOKEN_TYPE }, secret, { expiresIn: ttlSeconds });
+/** Stable public identity, independent of the internal database UUID. */
+export function generatePublicRef(): string {
+  return randomBytes(16).toString('hex');
+}
+
+export function signAccessToken(userRef: string, secret: string, ttlSeconds: number): string {
+  return jwt.sign({ sub: userRef, type: ACCESS_TOKEN_TYPE }, secret, { expiresIn: ttlSeconds });
 }
 
 /**
@@ -47,7 +52,7 @@ export function signAccessToken(userId: string, secret: string, ttlSeconds: numb
  * The algorithm is pinned to HS256 — the only one the shared HMAC secret can
  * sign — so a token naming another algorithm is rejected as invalid.
  */
-export function verifyAccessToken(token: string, secret: string): { userId: string } {
+export function verifyAccessToken(token: string, secret: string): { userRef: string } {
   let payload: unknown;
   try {
     payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
@@ -65,7 +70,7 @@ export function verifyAccessToken(token: string, secret: string): { userId: stri
     throw ApiError.unauthorized('The access token is invalid or expired.');
   }
 
-  return { userId: sub };
+  return { userRef: sub };
 }
 
 export function hashPassword(plainPassword: string): Promise<string> {
