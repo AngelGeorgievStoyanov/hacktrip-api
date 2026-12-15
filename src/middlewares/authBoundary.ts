@@ -89,8 +89,8 @@ async function authenticate(
   }
 
   try {
-    const { userId } = verifyAccessToken(token, authConfig.accessTokenSecret);
-    const actor = await authService.resolveActor(userId);
+    const { userRef } = verifyAccessToken(token, authConfig.accessTokenSecret);
+    const actor = await authService.resolveActor(userRef);
     (req as AuthenticatedRequest).user = actor;
 
     if (roles && !roles.includes(actor.role)) {
