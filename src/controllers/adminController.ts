@@ -16,7 +16,7 @@ import { imageUpload, uploadedFileName } from '../storage/imageUpload';
 import { asyncHandler } from '../utils/asyncHandler';
 import { routeParam } from '../utils/routeParam';
 import { validateRequest } from '../validation/validateRequest';
-import { adminReportIdParams, userIdParams } from '../validation/schemas/common.schemas';
+import { adminReportIdParams, userRefParams } from '../validation/schemas/common.schemas';
 import {
   adminPaginationQuerySchema,
   adminUsersQuerySchema,
@@ -46,9 +46,9 @@ adminController.get(
 );
 
 adminController.put(
-  '/users/:userId',
+  '/users/:userRef',
   adminLimiter,
-  validateRequest({ params: userIdParams, body: adminUserUpdateSchema }),
+  validateRequest({ params: userRefParams, body: adminUserUpdateSchema }),
   adminOrModerator,
   asyncHandler(async (req, res) => {
     res
@@ -56,7 +56,7 @@ adminController.put(
       .json(
         await adminUserService.updateUser(
           actorFrom(req),
-          routeParam(req.params['userId']),
+          routeParam(req.params['userRef']),
           req.body,
         ),
       );
@@ -64,9 +64,9 @@ adminController.put(
 );
 
 adminController.get(
-  '/users/:userId/image',
+  '/users/:userRef/image',
   adminLimiter,
-  validateRequest({ params: userIdParams }),
+  validateRequest({ params: userRefParams }),
   adminOrModerator,
   asyncHandler(async (req, res) => {
     res
@@ -74,19 +74,19 @@ adminController.get(
       .json(
         await adminUserService.getUserProfileImage(
           actorFrom(req),
-          routeParam(req.params['userId']),
+          routeParam(req.params['userRef']),
         ),
       );
   }),
 );
 
 adminController.post(
-  '/users/:userId/image',
+  '/users/:userRef/image',
   adminLimiter,
-  validateRequest({ params: userIdParams }),
+  validateRequest({ params: userRefParams }),
   adminOrModerator,
   asyncHandler(async (req, _res, next) => {
-    await adminUserService.assertCanManageUser(actorFrom(req), routeParam(req.params['userId']));
+    await adminUserService.assertCanManageUser(actorFrom(req), routeParam(req.params['userRef']));
     next();
   }),
   imageUpload,
@@ -96,7 +96,7 @@ adminController.post(
       .json(
         await adminUserService.setUserProfileImage(
           actorFrom(req),
-          routeParam(req.params['userId']),
+          routeParam(req.params['userRef']),
           uploadedFileName(req),
         ),
       );
@@ -104,23 +104,23 @@ adminController.post(
 );
 
 adminController.delete(
-  '/users/:userId/image',
+  '/users/:userRef/image',
   adminLimiter,
-  validateRequest({ params: userIdParams }),
+  validateRequest({ params: userRefParams }),
   adminOrModerator,
   asyncHandler(async (req, res) => {
-    await adminUserService.removeUserProfileImage(actorFrom(req), routeParam(req.params['userId']));
+    await adminUserService.removeUserProfileImage(actorFrom(req), routeParam(req.params['userRef']));
     res.status(204).send();
   }),
 );
 
 adminController.delete(
-  '/users/:userId',
+  '/users/:userRef',
   adminLimiter,
-  validateRequest({ params: userIdParams }),
+  validateRequest({ params: userRefParams }),
   adminOrModerator,
   asyncHandler(async (req, res) => {
-    await adminUserService.deleteUser(actorFrom(req), routeParam(req.params['userId']));
+    await adminUserService.deleteUser(actorFrom(req), routeParam(req.params['userRef']));
     res.status(204).send();
   }),
 );
