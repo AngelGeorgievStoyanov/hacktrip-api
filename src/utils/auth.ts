@@ -39,7 +39,7 @@ export function generateUserId(): string {
 
 /** Stable public identity, independent of the internal database UUID. */
 export function generatePublicRef(): string {
-  return randomBytes(16).toString('hex');
+  return `usr_${randomBytes(16).toString('hex')}`;
 }
 
 export function signAccessToken(userRef: string, secret: string, ttlSeconds: number): string {
