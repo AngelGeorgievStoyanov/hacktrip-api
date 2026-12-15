@@ -21,7 +21,7 @@ export interface ProfileDto {
 
 /** Public representation of the authenticated account; never carries the hash. */
 export interface AuthUserDto {
-  id: string;
+  userRef: string;
   email: string;
   firstName: string;
   lastName: string;
@@ -38,6 +38,7 @@ export interface AuthUserDto {
 /** Internal authenticated account record; password hashes never reach the API mapper output. */
 export interface AuthUserRecord {
   id: string;
+  publicRef: string;
   email: string;
   firstName: string;
   lastName: string;
