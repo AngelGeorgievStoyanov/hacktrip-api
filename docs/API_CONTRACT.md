@@ -95,7 +95,7 @@ Administrative rate limit (applied to every admin endpoint):
 - Endpoints that declare no body/query/params must receive an empty corresponding part; a non-empty undeclared part is rejected with `400 VALIDATION_ERROR`.
 - A rejected request is `400` with code `VALIDATION_ERROR` and a message naming the offending field. At most 3 issues are reported per validation failure.
 - Numeric fields in a JSON body must use actual JSON numbers; numeric strings and booleans are rejected. Integer fields reject fractional values. `null` is rejected unless that specific schema explicitly allows it (for example, `lat` and `lng` in `PUT /points/:pointId`, where `null` clears the coordinate).
-- Numeric query parameters arrive as strings and are parsed to numbers by their query schemas; route parameters are validated as digit strings (positive integer ids) or UUID strings (`userId`).
+- Numeric query parameters arrive as strings and are parsed to numbers by their query schemas; route parameters are validated as digit strings (positive integer ids) or 32-character lowercase-hex public references (`userRef`).
 - Before route validation, the global `trimRequestBody` middleware recursively trims string values in parsed JSON and URL-encoded bodies. It applies to ordinary text fields, including passwords, and does not mutate non-string values.
 - Field names containing `token` or `captcha` are opaque exceptions: their values are preserved byte-for-byte and are validated without trimming. Opaque tokens and CAPTCHA response tokens containing whitespace are rejected.
 - Multipart image requests are parsed by route-specific Multer middleware. After Multer has parsed the request, the upload middleware applies the same text normalization to `req.body`; uploaded file data is never trimmed or modified by this step. Current image-upload endpoints accept only the `file` binary part and reject additional text fields.
@@ -122,8 +122,8 @@ Administrative rate limit (applied to every admin endpoint):
 
 - Type: JWT (HS256).
 - Secret: `JWT_ACCESS_SECRET` (required; the API refuses to start without it).
-- Payload claims: `{ sub: <userId>, type: 'access' }`.
-- `sub` is the user id (UUID string). Role and status are NOT taken from token claims; they are always read from the database row.
+- Payload claims: `{ sub: <userRef>, type: 'access' }`.
+- `sub` is the opaque public user reference (32 lowercase hexadecimal characters). The backend resolves it to the internal `users.id` UUID. Role and status are NOT taken from token claims; they are always read from the database row.
 - Expiry: `ACCESS_TOKEN_EXPIRES_IN` seconds; default `900` (15 minutes).
 
 ### 2.2 Refresh token
@@ -339,8 +339,8 @@ Authorization model:
 | POST `/reports`                                | NO                                | YES                                                   | —     | —                                              | —                        |
 | DELETE `/reports`                              | NO                                | YES                                                   | —     | YES                                            | YES                      |
 | GET `/admin/users`                             | NO                                | NO                                                    | NO    | YES (user-role records only)                   | YES (all roles)          |
-| PUT `/admin/users/:userId`                     | NO                                | NO                                                    | NO    | PARTIAL (user targets; no email/role/password) | YES (all targets/fields) |
-| DELETE `/admin/users/:userId`                  | NO                                | NO                                                    | NO    | PARTIAL (user targets only)                    | YES (all roles)          |
+| PUT `/admin/users/:userRef`                     | NO                                | NO                                                    | NO    | PARTIAL (user targets; no email/role/password) | YES (all targets/fields) |
+| DELETE `/admin/users/:userRef`                  | NO                                | NO                                                    | NO    | PARTIAL (user targets only)                    | YES (all roles)          |
 | GET/DELETE `/admin/failed-login-logs`          | NO                                | NO                                                    | NO    | YES                                            | YES                      |
 | GET `/admin/route-not-found-logs`              | NO                                | NO                                                    | NO    | YES                                            | YES                      |
 | GET `/admin/images/cloud`                      | NO                                | NO                                                    | NO    | YES                                            | YES                      |
@@ -493,7 +493,7 @@ The auth/profile endpoints return `ProfileDto` (inside `{ "user": ... }` and ins
 
 ```text
 {
-  "id": "<uuid>",
+  "userRef": "<32-character public reference>",
   "email": "<string>",
   "firstName": "<string>",
   "lastName": "<string>",
@@ -1435,7 +1435,7 @@ Mounted at `/api/v1/images`.
 
 ### 11.2 Image upload contract (all image uploads)
 
-Applies to `POST /auth/me/image`, `POST /admin/users/:userId/image`, `POST /trips/:tripGroupId/days/:tripId/images`, and `POST /points/:pointId/images`.
+Applies to `POST /auth/me/image`, `POST /admin/users/:userRef/image`, `POST /trips/:tripGroupId/days/:tripId/images`, and `POST /points/:pointId/images`.
 
 - Multipart field name: `file`.
 - Exactly one binary part per request; no text fields are part of the contract (`files: 1`, `fields: 0`, `parts: 1`).
@@ -1681,10 +1681,10 @@ Admin pagination query (strict, used by admin list endpoints):
 
 Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&status=PENDING_VERIFICATION`.
 
-### 16.2 PUT `/admin/users/:userId`
+### 16.2 PUT `/admin/users/:userRef`
 
 - Role: `admin` or `manager` on the route. `admin` may update any target account and assign all fields. `manager` may update only a target whose current database role is `user`; attempts to update a `manager` or `admin` target are rejected with `403 FORBIDDEN`. Managers may assign only `firstName`, `lastName`, `status` and `emailVerified`; a request containing `email`, `role` or `password` is rejected with `403 FORBIDDEN` ("Only an admin can change email, role or password.").
-- Path params (strict): `{ userId: UUID }`.
+- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
 - Body (strict): `{ firstName?, lastName?, email?, role?, status?, emailVerified?, password? }` (at least one required).
 
   - `email` is trimmed, lowercased and pattern-checked (admin only); changing it clears the previous email verification.
@@ -1700,35 +1700,35 @@ Example: `GET /admin/users?page=1&pageSize=50&sortBy=lastLogin&sortOrder=desc&st
 - Raw identity/credential columns (`id`, `hashedPassword`, `imageFile`, `verifyEmail`, `emailVerifiedAt`, `createdAt`, `updatedAt`, `countOfLogs`, `lastTimeLogin`) are not directly settable through this endpoint; the strict schema rejects them.
 - The admin `AuthUserDto` exposes `profileImage` as the latest image owned by the user and not attached to a trip or point (or `null` when absent), plus `createdAt`, `updatedAt`, `countOfLogs`, and `lastTimeLogin` as read-only account activity metadata. `createdAt` and `updatedAt` are ISO 8601 strings; `lastTimeLogin` is returned as stored. Nullable database values are returned as `null`.
 
-### 16.2.1 GET `/admin/users/:userId/image`
+### 16.2.1 GET `/admin/users/:userRef/image`
 
 - Role: `admin` or `manager`. Admin may access any target user; manager may access only a target whose current database role is `user`.
-- Path params (strict): `{ userId: UUID }`.
+- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
 - Response `200`: `ImageDto` or `null` when the target user has no profile image.
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`.
 
-### 16.2.2 POST `/admin/users/:userId/image`
+### 16.2.2 POST `/admin/users/:userRef/image`
 
-- Role and target scope: same as `GET /admin/users/:userId/image`.
-- Path params (strict): `{ userId: UUID }`.
+- Role and target scope: same as `GET /admin/users/:userRef/image`.
+- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
 - Multipart: field `file`, exactly one file and no text fields; follows the shared image-upload contract in §11.2.
 - The target-user authorization check runs before the upload middleware stores the file.
 - Response `201`: `ImageDto`.
-- The existing profile image is replaced using the same profile-image service behavior as `POST /auth/me/image`; the frontend must treat profile-image management as a separate operation from `PUT /admin/users/:userId`.
+- The existing profile image is replaced using the same profile-image service behavior as `POST /auth/me/image`; the frontend must treat profile-image management as a separate operation from `PUT /admin/users/:userRef`.
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`; invalid/unsupported upload -> `400 VALIDATION_ERROR`.
 
-### 16.2.3 DELETE `/admin/users/:userId/image`
+### 16.2.3 DELETE `/admin/users/:userRef/image`
 
-- Role and target scope: same as `GET /admin/users/:userId/image`.
-- Path params (strict): `{ userId: UUID }`.
+- Role and target scope: same as `GET /admin/users/:userRef/image`.
+- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
 - Response `204` (empty).
 - Removes the target user's profile image and its thumbnail using the existing profile-image service.
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`.
 
-### 16.3 DELETE `/admin/users/:userId`
+### 16.3 DELETE `/admin/users/:userRef`
 
 - Role: `admin` or `manager`. `admin` may delete targets of any role; `manager` may delete only targets whose current database role is `user`. Attempts by a manager to delete a `manager` or `admin` target are rejected with `403 FORBIDDEN`.
-- Path params (strict): `{ userId: UUID }`.
+- Path params (strict): `{ userRef: 32-character lowercase-hex public reference }`.
 - Response `204` (empty).
 - Errors: unknown user -> `404 NOT_FOUND`; manager target role is not `user` -> `403 FORBIDDEN`; user still owns trips/days/points/comments -> `409 CONFLICT` ("The account still owns trips, days, points or comments.").
 
@@ -1950,7 +1950,7 @@ All schemas are `.strict()` unless noted. Numeric fields in a JSON body must use
 - `requiredInt({min,max})`: `number().int().min.max` — required; a missing, null, boolean, string, fractional or non-integer value is rejected (no default).
 - `optionalInt({min,max})`: preprocess `''`/`null` -> `undefined`, then `coerce.number().int().min.max.optional()`.
 - `positiveIdParam`: `z.string().regex(/^\d+$/)` and refine 1..2147483647.
-- `userIdParam`: `z.string().regex(UUID)`.
+- `userRefParam`: `z.string().regex(/^[0-9a-f]{32}$/)`.
 - `positiveId`: `z.number().int().min(1).max(2147483647)` — a true JSON number id, used in JSON-body schemas.
 - `positiveIdQuery`: `z.coerce.number().int().min(1).max(2147483647)` — the query-string variant used by the DELETE query schemas (query values arrive as strings).
 - `targetTypeInput`: trim and lowercase, then enum `['tripgroup','day','trip','point','image','comment']`; `day` and `trip` both resolve to canonical `trip`. Schema acceptance is separate from Social Config authorization, which may reject a valid target/action pair with `403 FORBIDDEN`.
@@ -2022,7 +2022,7 @@ The new trip-data endpoints do not accept query parameters unless explicitly doc
 
 | Schema                | Params                                                                           |
 | --------------------- | -------------------------------------------------------------------------------- |
-| `userIdParams`        | `userId` (UUID)                                                                  |
+| `userRefParams`        | `userId` (UUID)                                                                  |
 | `tripIdOnlyParams`    | `tripId` (positive int) — a day row's `trips.id`                                 |
 | `tripDayParams`       | `tripGroupId`, `tripId` (both positive int; `tripId` = the day row's `trips.id`) |
 | `pointIdParams`       | `pointId` (positive int)                                                         |
@@ -2032,7 +2032,7 @@ The new trip-data endpoints do not accept query parameters unless explicitly doc
 | `tripGroupIdParams`   | `tripGroupId` (positive int)                                                     |
 | `adminReportIdParams` | `reportId` (positive int)                                                        |
 
-The new `/me/trips` and `/me/favorites` endpoints intentionally do not use `userIdParams`.
+The new `/me/trips` and `/me/favorites` endpoints intentionally do not use `userRefParams`.
 
 ### 18.8 Server-generated / forbidden fields (must NOT be sent by the frontend)
 
@@ -2177,17 +2177,17 @@ Base path: `/api/v1`. "Public" = public bearer token (anonymous read); "Auth" = 
 | POST   | `/reports`                                  | Auth                | `{ targetType, targetId, reason? }`                                                                                         | 201 `ReportDto`                           | 400, 401, 403, 404, 409      |
 | DELETE | `/reports`                                  | Auth                | query `targetType,targetId`                                                                                                 | 204                                       | 400, 401, 403, 404           |
 | GET    | `/admin/users`                              | admin/manager       | query `page,pageSize`; manager sees only role `user`                                                                        | 200 `AdminPage<AuthUserDto>`              | 400, 401, 403                |
-| PUT    | `/admin/users/:userId`                      | admin/manager       | param `userId`; manager targets role `user` only; sensitive fields admin-only                                               | 200 `AuthUserDto`                         | 400, 401, 403, 404, 409      |
-| DELETE | `/admin/users/:userId`                      | admin/manager       | param `userId`; manager targets role `user` only                                                                            | 204                                       | 400, 401, 403, 404, 409      |
+| PUT    | `/admin/users/:userRef`                      | admin/manager       | param `userRef`; manager targets role `user` only; sensitive fields admin-only                                               | 200 `AuthUserDto`                         | 400, 401, 403, 404, 409      |
+| DELETE | `/admin/users/:userRef`                      | admin/manager       | param `userRef`; manager targets role `user` only                                                                            | 204                                       | 400, 401, 403, 404, 409      |
 | GET    | `/admin/failed-login-logs`                  | admin/manager       | query `page,pageSize`                                                                                                       | 200 `AdminPage<FailedLogDto>`             | 400, 401, 403                |
 | DELETE | `/admin/failed-login-logs`                  | admin/manager       | body `{ ids }`                                                                                                              | 200 `{ deleted }`                         | 400, 401, 403                |
 | GET    | `/admin/route-not-found-logs`               | admin/manager       | query `page,pageSize`                                                                                                       | 200 `AdminPage<RouteNotFoundLogDto>`      | 400, 401, 403                |
 | GET    | `/admin/images/cloud`                       | admin/manager       | query `page,pageSize`                                                                                                       | 200 `AdminPage<string>` (cursor)          | 400, 401, 403                |
 | GET    | `/admin/images/database`                    | admin/manager       | query `page,pageSize`                                                                                                       | 200 `AdminPage<string>`                   | 400, 401, 403                |
 | GET    | `/admin/images/orphans`                     | admin/manager       | query `page,pageSize`                                                                                                       | 200 `ImageInventoryComparison`            | 400, 401, 403                |
-| GET    | `/admin/users/:userId/image`                | admin/manager       | param `userId`; manager target role `user` only                                                                             | 200 `ImageDto` or null                    | 400, 401, 403, 404           |
-| POST   | `/admin/users/:userId/image`                | admin/manager       | param `userId`; multipart `file`; manager target role `user` only                                                           | 201 `ImageDto`                            | 400, 401, 403, 404           |
-| DELETE | `/admin/users/:userId/image`                | admin/manager       | param `userId`; manager target role `user` only                                                                             | 204                                       | 400, 401, 403, 404           |
+| GET    | `/admin/users/:userRef/image`                | admin/manager       | param `userRef`; manager target role `user` only                                                                             | 200 `ImageDto` or null                    | 400, 401, 403, 404           |
+| POST   | `/admin/users/:userRef/image`                | admin/manager       | param `userRef`; multipart `file`; manager target role `user` only                                                           | 201 `ImageDto`                            | 400, 401, 403, 404           |
+| DELETE | `/admin/users/:userRef/image`                | admin/manager       | param `userRef`; manager target role `user` only                                                                             | 204                                       | 400, 401, 403, 404           |
 | GET    | `/admin/images/missing-thumbnails`          | admin/manager       | query `page,pageSize`                                                                                                       | 200 `MissingThumbnailPageDto`             | 400, 401, 403                |
 | POST   | `/admin/images/generate-thumbnails`         | admin/manager       | body `{ imageIds }` (1–100 unique positive IDs)                                                                             | 200 `GenerateThumbnailsResponse`          | 400, 401, 403                |
 | GET    | `/admin/reports`                            | admin/manager       | query `page,pageSize`                                                                                                       | 200 `AdminPage<AdminReportDto>`           | 400, 401, 403                |
@@ -2336,7 +2336,7 @@ src/validations/
 | `social/`   | `socialTargetBodySchema`, `socialTargetQuerySchema`, `favoriteBodySchema`, `favoriteQuerySchema`, `reportBodySchema`, `reportTargetQuerySchema`, `reportTargetTypeInput`                                |
 | `admin/`    | `adminUserUpdateSchema`, `failedLogDeleteSchema`, `adminPaginationQuerySchema`, `adminUsersQuerySchema`, `adminReportIdParams`                                                                          |
 
-Route-parameter schemas (section 18.7) are shared and used across modules: `userIdParams`, `tripIdOnlyParams`, `tripDayParams`, `pointIdParams`, `pointImageParams`, `imageIdParams`, `commentIdParams`, `tripGroupIdParams`, `adminReportIdParams`.
+Route-parameter schemas (section 18.7) are shared and used across modules: `userRefParams`, `tripIdOnlyParams`, `tripDayParams`, `pointIdParams`, `pointImageParams`, `imageIdParams`, `commentIdParams`, `tripGroupIdParams`, `adminReportIdParams`.
 
 ### 22.9 API ownership rule
 
@@ -2761,7 +2761,7 @@ The following currently implemented capabilities are part of this API contract. 
 
 ## Admin profile image management
 
-The three `/admin/users/:userId/image` routes above use the same underlying profile-image operations as the authenticated user's own profile-image routes. They are separate from `PUT /admin/users/:userId`:
+The three `/admin/users/:userRef/image` routes above use the same underlying profile-image operations as the authenticated user's own profile-image routes. They are separate from `PUT /admin/users/:userRef`:
 
 - Fetch the target user's profile image with `GET`.
 - Upload/replace it with `POST` using the shared one-file multipart upload contract.
