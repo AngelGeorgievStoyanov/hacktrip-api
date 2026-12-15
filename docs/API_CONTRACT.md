@@ -2022,7 +2022,7 @@ The new trip-data endpoints do not accept query parameters unless explicitly doc
 
 | Schema                | Params                                                                           |
 | --------------------- | -------------------------------------------------------------------------------- |
-| `userRefParams`        | `userId` (UUID)                                                                  |
+| `userRefParams`        | `userRef` (32-character lowercase-hex public reference)                                                                  |
 | `tripIdOnlyParams`    | `tripId` (positive int) — a day row's `trips.id`                                 |
 | `tripDayParams`       | `tripGroupId`, `tripId` (both positive int; `tripId` = the day row's `trips.id`) |
 | `pointIdParams`       | `pointId` (positive int)                                                         |
