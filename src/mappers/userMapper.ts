@@ -40,7 +40,7 @@ function toProfileDto(user: AuthUserRecord): ProfileDto {
 
 export function toAuthUserDto(user: AdminAuthUserRecord): AuthUserDto {
   return {
-    id: user.id,
+    userRef: user.publicRef,
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
