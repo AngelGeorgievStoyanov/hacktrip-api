@@ -50,7 +50,6 @@ export type AdminReportTargetDto = Exclude<AdminReportTargetRecord, null> | null
 /** DTO of the administrative report queue (one `reports` row). */
 export interface AdminReportDto {
   id: number;
-  userId: string;
   targetType: ReportTargetType;
   targetId: number;
   target: AdminReportTargetDto;
