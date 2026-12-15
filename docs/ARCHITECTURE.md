@@ -363,7 +363,7 @@ The `/api/v1` endpoint inventory below is derived from the mounted routers and c
 | Resource                     | Methods and paths relative to `/api/v1`                                                                                                                                                                                                                                                                                                     |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Auth                         | `POST /auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/confirm-password`, `/auth/forgot-password`, `/auth/reset-password`; `GET /auth/session`, `/auth/me`, `/auth/me/image`; `PUT /auth/me`, `/auth/me/password`; `POST /auth/me/image`; `DELETE /auth/me/image` |
-| Admin                        | `GET /admin/users` (allowlisted DB sorting by field/direction before pagination); `PUT` and `DELETE /admin/users/:userId`; `GET /admin/failed-login-logs`; `DELETE /admin/failed-login-logs`; `GET /admin/route-not-found-logs`; `GET /admin/images/cloud`, `/admin/images/database`, `/admin/images/orphans`                               |
+| Admin                        | `GET /admin/users` (allowlisted DB sorting by field/direction before pagination); `PUT` and `DELETE /admin/users/:userRef`; `GET /admin/failed-login-logs`; `DELETE /admin/failed-login-logs`; `GET /admin/route-not-found-logs`; `GET /admin/images/cloud`, `/admin/images/database`, `/admin/images/orphans`                               |
 | Config                       | `GET /config/selects`, `/config/services`, `/config/social`                                                                                                                                                                                                                                                                                 |
 | Comments                     | `GET` and `POST /trip-groups/:tripGroupId/comments`; `/trips/:tripGroupId/days/:tripId/comments`; `/points/:pointId/comments`; `/images/:imageId/comments`; `PUT` and `DELETE /comments/:commentId`; `GET` and `POST /comments/:commentId/replies`; `PUT` and `DELETE /replies/:replyId`                                                    |
 | Trips and days               | `GET /trips`, `/trips/:tripGroupId`; `POST /trips`, `/trips/:tripGroupId/days`, `/trips/:tripGroupId/days/:tripId/images`; `PUT /trips/:tripGroupId/days/reorder`, `/trips/:tripGroupId/days/:tripId`; `DELETE /trips/:tripGroupId`, `/trips/:tripGroupId/days/:tripId`                                                                     |
@@ -948,7 +948,7 @@ Numeric typing rules of the Zod layer:
 
 - JSON-body numeric fields (`dayNumber`, `tripId`, `targetId`, `tripGroupId`, `lat`, `lng`, reorder id lists) accept true JSON numbers; numeric strings and booleans are rejected, and integer fields reject fractions. `null` is accepted only where the specific schema explicitly permits it (for example, `lat`/`lng` in `PUT /points/:pointId` to clear coordinates).
 - Query schemas (`page`, `limit`, `pageSize`, and the DELETE target ids) parse their string values into numbers.
-- Route parameters are validated as digit strings (positive integer ids) or UUID strings (`userId`).
+- Route parameters are validated as digit strings (positive integer ids) or 32-character lowercase-hex public references (`userRef`).
 
 The second layer is the service boundary: domain parsers under `src/utils/` (`trip.ts`, `point.ts`, `social.ts`, `validation.ts`) re-read the validated request parts, resolve dynamic-config select values, and reject client-controlled ownership, parent, and sequence fields. Trip domain parsers reuse the centralized limits in `src/constants/validation/limits.ts`; `countPeoples` must be a true JSON integer from `1` through `1000` for both trip creation and full day editing.
 
@@ -1197,7 +1197,7 @@ Principal database entities include:
 - `RouteNotFoundLog`;
 - configuration entities.
 
-User IDs remain UUID strings.
+Database `users.id` values remain UUID strings and are internal to the backend. Administrative routes, admin DTOs and access-token subjects use the stored opaque `publicRef` instead.
 
 Resource IDs use the existing Prisma model types, including integer resource identifiers where defined by the schema.
 
