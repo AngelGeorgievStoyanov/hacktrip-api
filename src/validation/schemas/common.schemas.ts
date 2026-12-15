@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SOCIAL_TARGET_TYPE_INPUT_VALUES } from '../../constants/social';
-import { POSITIVE_INT_PATTERN, UUID_PATTERN } from '../../constants/validation/patterns';
+import { POSITIVE_INT_PATTERN, PUBLIC_REF_PATTERN } from '../../constants/validation/patterns';
 import { VALIDATION_LIMITS } from '../../constants/validation/limits';
 
 interface StringBounds {
@@ -128,11 +128,11 @@ const positiveIdParam = z
     { message: 'is out of range.' },
   );
 
-/** `users.id` is the only string id: a canonical UUID. */
-const userIdParam = z.string().regex(UUID_PATTERN, 'must be a UUID.');
+/** Public user reference accepted by administrative routes; database UUIDs never cross this boundary. */
+const userRefParam = z.string().regex(PUBLIC_REF_PATTERN, 'must be a valid user reference.');
 
 /** Route parameters, one schema per path so every id is validated. */
-export const userIdParams = z.object({ userId: userIdParam }).strict();
+export const userRefParams = z.object({ userRef: userRefParam }).strict();
 export const tripIdOnlyParams = z.object({ tripId: positiveIdParam }).strict();
 export const tripDayParams = z
   .object({ tripGroupId: positiveIdParam, tripId: positiveIdParam })
