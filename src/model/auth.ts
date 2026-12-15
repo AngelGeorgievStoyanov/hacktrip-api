@@ -19,7 +19,7 @@ export interface ProfileDto {
   permissions?: Permissions;
 }
 
-/** Public representation of the authenticated account; never carries the hash. */
+/** Public admin representation; exposes userRef, never the internal UUID or password hash. */
 export interface AuthUserDto {
   userRef: string;
   email: string;
