@@ -36,7 +36,6 @@ const listSelect = {
   reqParams: true,
   date: true,
   reqIp: true,
-  reqUserId: true,
   reqUserEmail: true,
 };
 
