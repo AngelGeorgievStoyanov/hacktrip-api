@@ -85,8 +85,9 @@ model TargetType {
 }
 
 model User {
-  // UUID stays UUID — never converted to INT.
+  // Internal UUID never leaves the backend; publicRef is the API-facing identity.
   id             String     @id @db.VarChar(36)
+  publicRef      String     @unique(map: "uq_users_public_ref") @db.VarChar(32)
   email          String     @unique(map: "uq_users_email") @db.VarChar(45)
   firstName      String     @db.VarChar(45)
   lastName       String     @db.VarChar(45)
